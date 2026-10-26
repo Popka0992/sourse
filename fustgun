@@ -1,0 +1,5143 @@
+    if not flyer302 or (flyer302.real or (p1496:GetAttribute("OwnerId") ~= LocalPlayer.UserId or (p1496:GetAttribute("ExplosiveId") ~= flyer302.id or os.clock() - flyer302.t0 > 1))) then
+        return;
+    end;
+
+    local os_clock_ret = os.clock();
+    flyer302.real = p1496;
+    flyer302.realAt = os_clock_ret;
+    flyer302.hid = {};
+
+    for _, descendant in ipairs(p1496:GetDescendants()) do
+        if descendant:IsA("BasePart") and descendant.LocalTransparencyModifier < 1 then
+            table.insert(flyer302.hid, { descendant, "LocalTransparencyModifier", descendant.LocalTransparencyModifier });
+            descendant.LocalTransparencyModifier = 1;
+        elseif (descendant:IsA("ParticleEmitter") or descendant:IsA("Light")) and descendant.Enabled then
+            table.insert(flyer302.hid, { descendant, "Enabled", true });
+            descendant.Enabled = false;
+        end;
+    end;
+end;
+
+function u108.endFlyer302() -- Line: 6558
+    -- upvalues: u108 (copy)
+    local flyer302 = u108.flyer302;
+
+    if not flyer302 then
+        return;
+    end;
+
+    u108.flyer302 = nil;
+    flyer302.model:Destroy();
+
+    for _, v in ipairs(flyer302.hid or {}) do
+        local u1497 = v[1];
+
+        if u1497.Parent then
+            pcall(function() -- Line: 6568
+                -- upvalues: u1497 (copy), v (copy)
+                u1497[v[2]] = v[3];
+            end);
+        end;
+    end;
+end;
+
+function u108.stepFlyer302(p1498: number) -- Line: 6575
+    -- upvalues: u108 (copy), u13 (copy), u1139 (copy), u769 (copy), chargeRoot (copy), u195 (copy), u196 (copy), flushMoves (copy)
+    local flyer302 = u108.flyer302;
+
+    if not flyer302 then
+        return false;
+    end;
+
+    local v1499 = p1498 - flyer302.t0;
+    local real = flyer302.real;
+
+    if u13.FLY_MAX302 <= v1499 or real and not real.Parent then
+        u108.endFlyer302();
+
+        return false;
+    end;
+
+    if not flyer302.stopped then
+        local v1500 = flyer302.p0 + flyer302.v0 * v1499 + u108.G302 * (0.5 * v1499 * v1499);
+        local v1501 = workspace:Raycast(flyer302.pos, v1500 - flyer302.pos, u108.eyeParams or u1139.params);
+
+        if v1501 then
+            flyer302.pos = v1501.Position + v1501.Normal * 0.2;
+            flyer302.stopped = true;
+        else
+            flyer302.pos = v1500;
+        end;
+    end;
+
+    local v1502 = u769.outQ(v1499 / u13.FLY_BLEND302);
+    local v1503 = CFrame.new(flyer302.from.Position:Lerp(flyer302.pos, v1502)) * CFrame.fromAxisAngle(flyer302.axis, flyer302.spin * v1499) * flyer302.from.Rotation;
+
+    if real then
+        local Root = real:FindFirstChild("Root");
+
+        if not (Root and Root:IsA("BasePart")) then
+            Root = chargeRoot(real);
+        end;
+
+        local v1504 = (p1498 - math.max(flyer302.realAt, flyer302.t0 + u13.FLY_BLEND302)) / u13.FLY_MERGE302;
+        local math_clamp_ret = math.clamp(v1504, 0, 1);
+        local v1505 = math_clamp_ret * math_clamp_ret * (3 - math_clamp_ret * 2);
+
+        if Root and v1505 > 0 then
+            v1503 = v1503:Lerp(Root.CFrame, v1505);
+        end;
+
+        if v1505 >= 1 then
+            u108.endFlyer302();
+
+            return false;
+        end;
+    end;
+
+    local u1506 = flyer302.k0 + (1 - flyer302.k0) * v1502;
+    local v1507 = math.abs(u1506 - flyer302.k) > 0.001;
+
+    if v1507 then
+        flyer302.k = u1506;
+    end;
+
+    for i, v in ipairs(flyer302.parts) do
+        local v1508 = flyer302.offs[i];
+
+        if v1507 then
+            v.Size = flyer302.sizes[i] * u1506;
+            local u1509 = flyer302.meshes[i];
+
+            if u1509 then
+                pcall(function() -- Line: 6622
+                    -- upvalues: u1509 (copy), flyer302 (copy), i (copy), u1506 (copy)
+                    u1509.Scale = flyer302.scales[i] * u1506;
+                end);
+            end;
+        end;
+
+        local v1510 = v1503 * CFrame.new(v1508.Position * u1506) * v1508.Rotation;
+        table.insert(u195, v);
+        table.insert(u196, v1510);
+    end;
+
+    flushMoves();
+
+    return true;
+end;
+
+function u108.placeParams() -- Line: 6634
+    -- upvalues: Folder (copy), Players (copy)
+    local v1511 = { Folder };
+
+    for _, v in ipairs(Players:GetPlayers()) do
+        if v.Character then
+            table.insert(v1511, v.Character);
+        end;
+    end;
+
+    for _, v in ipairs({ "Explosives", "ArrowPickups", "Pickups", "Monkeys", "FustTrapCaps" }) do
+        local v1512 = workspace:FindFirstChild(v);
+
+        if v1512 then
+            table.insert(v1511, v1512);
+        end;
+    end;
+
+    local RaycastParams_new_ret = RaycastParams.new();
+    RaycastParams_new_ret.FilterType = Enum.RaycastFilterType.Exclude;
+    RaycastParams_new_ret.FilterDescendantsInstances = v1511;
+    RaycastParams_new_ret.IgnoreWater = true;
+
+    return RaycastParams_new_ret;
+end;
+
+function u108.eyeOrigin(p1513: vector) -- Line: 6657
+    -- upvalues: u17 (copy), u108 (copy)
+    local character = u17.character;
+    local v1514;
+
+    if character then
+        v1514 = character:FindFirstChild("HumanoidRootPart");
+    else
+        v1514 = character;
+    end;
+
+    if character then
+        character = character:FindFirstChild("Head");
+    end;
+
+    if not (v1514 and (v1514:IsA("BasePart") and (character and character:IsA("BasePart")))) then
+        return p1513;
+    end;
+
+    local Vector3_new_ret = Vector3.new(v1514.Position.X, character.Position.Y, v1514.Position.Z);
+    local v1515 = p1513 - Vector3_new_ret;
+
+    if v1515.Magnitude < 0.05 then
+        return p1513;
+    end;
+
+    local os_clock_ret = os.clock();
+
+    if not u108.eyeParams or os_clock_ret - (u108.eyeParamsAt or 0) > 0.5 then
+        u108.eyeParams = u108.placeParams();
+        u108.eyeParamsAt = os_clock_ret;
+    end;
+
+    local eyeParams = u108.eyeParams;
+
+    if workspace:Raycast(Vector3_new_ret, v1515, eyeParams) then
+        return Vector3_new_ret;
+    end;
+
+    local v1516 = workspace:Raycast(p1513, -v1515, eyeParams);
+
+    if v1516 and (v1516.Instance:IsA("BasePart") and v1516.Instance.CanCollide) then
+        return Vector3_new_ret;
+    end;
+
+    return p1513;
+end;
+
+function u108.tryPlace() -- Line: 6688
+    -- upvalues: u17 (copy), LocalPlayer (copy), panelOpen (copy), u62 (copy), u18 (copy), u13 (copy), u108 (copy), play2D (copy), Fust (copy), SoundService (copy), Debris (copy)
+    if u17.kind == "throw" and not u17.wind then
+        local humanoid = u17.humanoid;
+        local v1517;
+
+        if u17.character == nil or (u17.character.Parent == nil or (humanoid == nil or humanoid.Health <= 0)) then
+            v1517 = false;
+        else
+            v1517 = LocalPlayer:GetAttribute("Dead") ~= true;
+        end;
+
+        local v1518 = v1517 and not panelOpen() and LocalPlayer:GetAttribute("InvLoaded") == true;
+
+        if v1518 then
+            local os_clock_ret = os.clock();
+            local itemId = u17.itemId;
+            local v1519;
+
+            if type(itemId) == "string" then
+                if u17.pendingSpent > 0 and os.clock() - u17.lastSpentAt > 1.5 then
+                    u17.pendingSpent = 0;
+                end;
+
+                v1519 = math.max(0, (u17.counts[itemId] or 0) - u17.pendingSpent);
+            else
+                v1519 = 0;
+            end;
+
+            if v1519 < 1 then
+                local os_clock_ret2 = os.clock();
+
+                if os_clock_ret2 - u17.lastHintAt < 0.5 and u62.hint.Text == "NONE LEFT" then
+                    return;
+                end;
+
+                u17.lastHintAt = os_clock_ret2;
+                u17.hintUntil = os_clock_ret2 + 1.4;
+                u62.hint.Text = "NONE LEFT";
+                u62.hint.TextTransparency = 0;
+                u62.hint.TextStrokeTransparency = 0.5;
+                u62.hint.Visible = true;
+
+                return;
+            end;
+
+            local v1520 = os_clock_ret - u17.lastThrow;
+            local def = u17.def;
+            local v1521;
+
+            if def then
+                local cooldown = def.cooldown;
+                local v1522;
+
+                if type(cooldown) == "number" and (cooldown == cooldown and cooldown > (-1 / 0)) then
+                    v1522 = cooldown < (1 / 0);
+                else
+                    v1522 = false;
+                end;
+
+                v1521 = not v1522 and 0.6 or def.cooldown;
+            else
+                v1521 = 0.6;
+            end;
+
+            if v1520 < v1521 then
+                return;
+            end;
+
+            local workspace_CurrentCamera3 = workspace.CurrentCamera;
+            local Throw = u18.Throw;
+
+            if not (workspace_CurrentCamera3 and Throw) then
+                return;
+            end;
+
+            local LookVector = workspace_CurrentCamera3.CFrame.LookVector;
+            local Position = workspace_CurrentCamera3.CFrame.Position;
+
+            if workspace:Raycast(Position, LookVector * u13.PLACE_REACH, u108.placeParams()) then
+                pcall(function() -- Line: 6711
+                    -- upvalues: Throw (copy), u108 (ref), Position (copy), LookVector (copy), u13 (ref)
+                    Throw:FireServer({
+                        place = true,
+                        origin = u108.eyeOrigin(Position + LookVector * u13.MUZZLE),
+                        dir = LookVector
+                    });
+                end);
+                u17.lastThrow = os_clock_ret;
+                u17.throwAnimAt = os_clock_ret;
+                u17.throwAnimKind = "place";
+                local v1523 = u17;
+                v1523.pendingSpent = v1523.pendingSpent + 1;
+                u17.lastSpentAt = os_clock_ret;
+
+                if not play2D("Place") then
+                    local Sounds = Fust:FindFirstChild("Sounds");
+
+                    if Sounds then
+                        Sounds = Sounds:FindFirstChild("Throw");
+                    end;
+
+                    if not (Sounds and Sounds:IsA("Sound")) then
+                        Sounds = nil;
+                    end;
+
+                    if not Sounds then
+                        return;
+                    end;
+
+                    local v1524 = Sounds:Clone();
+                    v1524.PlaybackSpeed = v1524.PlaybackSpeed * 0.75;
+                    v1524.Parent = SoundService;
+                    v1524:Play();
+                    Debris:AddItem(v1524, 8);
+                end;
+
+                return;
+            end;
+
+            local os_clock_ret2 = os.clock();
+
+            if os_clock_ret2 - u17.lastHintAt < 0.5 and u62.hint.Text == "TOO FAR" then
+                return;
+            end;
+
+            u17.lastHintAt = os_clock_ret2;
+            u17.hintUntil = os_clock_ret2 + 1.4;
+            u62.hint.Text = "TOO FAR";
+            u62.hint.TextTransparency = 0;
+            u62.hint.TextStrokeTransparency = 0.5;
+            u62.hint.Visible = true;
+        end;
+    end;
+end;
+
+local function triggerHeld() -- Line: 6726
+    -- upvalues: u17 (copy)
+    return u17.mouseHeld or u17.actionHeld;
+end;
+
+local function primaryDown() -- Line: 6730
+    -- upvalues: u17 (copy), tryShoot (copy), u931 (ref), startWind (copy)
+    if u17.kind ~= "gun" then
+        if u17.kind == "throw" then
+            startWind();
+        end;
+
+        return;
+    end;
+
+    u17.wantShot = true;
+    u17.wantShotAt = os.clock();
+    u17.autoDry = false;
+    tryShoot(false);
+    u931();
+end;
+
+local function primaryUp(p1525: boolean) -- Line: 6742
+    -- upvalues: u17 (copy), releaseWind (copy)
+    if u17.kind == "throw" then
+        releaseWind(p1525, false);
+    end;
+end;
+
+function u108.lob302() -- Line: 6749
+    -- upvalues: u17 (copy)
+    local v1526;
+
+    if u17.kind == "throw" and u17.def ~= nil then
+        v1526 = u17.def.grenade == true;
+    else
+        v1526 = false;
+    end;
+
+    return v1526;
+end;
+
+local function onFireAction(p1527: string, p1528: any, p1529: userdata) -- Line: 6753
+    -- upvalues: u17 (copy), tryShoot (copy), u931 (ref), startWind (copy), releaseWind (copy)
+    if p1528 == Enum.UserInputState.Begin then
+        u17.actionHeld = true;
+
+        if u17.kind == "gun" then
+            u17.wantShot = true;
+            u17.wantShotAt = os.clock();
+            u17.autoDry = false;
+            tryShoot(false);
+            u931();
+        elseif u17.kind == "throw" then
+            startWind();
+        end;
+    elseif p1528 == Enum.UserInputState.End or p1528 == Enum.UserInputState.Cancel then
+        u17.actionHeld = false;
+
+        if not (u17.mouseHeld or u17.actionHeld) then
+            local v1530 = p1528 == Enum.UserInputState.Cancel;
+
+            if u17.kind == "throw" then
+                releaseWind(v1530, false);
+            end;
+        end;
+    end;
+
+    return Enum.ContextActionResult.Sink;
+end;
+
+local function onAimAction(p1531: string, p1532: any, p1533: userdata) -- Line: 6766
+    -- upvalues: u17 (copy), u12 (ref), u13 (copy), u931 (ref)
+    if p1533 and p1533.UserInputType == Enum.UserInputType.Touch then
+        if p1532 == Enum.UserInputState.Begin then
+            u17.adsTouch = not u17.adsTouch;
+
+            if u12 then
+                u12.setActive(u13.ACT.AIM, u17.adsTouch);
+            end;
+        end;
+    elseif p1532 == Enum.UserInputState.Begin then
+        u17.adsPad = true;
+    elseif p1532 == Enum.UserInputState.End or p1532 == Enum.UserInputState.Cancel then
+        u17.adsPad = false;
+    end;
+
+    u931();
+
+    return Enum.ContextActionResult.Sink;
+end;
+
+function u108.padPrompt47(p1534: userdata?) -- Line: 6786
+    -- upvalues: u108 (copy), Fust (copy)
+    if not p1534 or p1534.KeyCode ~= Enum.KeyCode.ButtonX then
+        return false;
+    end;
+
+    if u108.pad47 == nil then
+        local PadInput = Fust:FindFirstChild("PadInput");
+        local success3, result3 = pcall(function() -- Line: 6792
+            -- upvalues: PadInput (copy)
+            if PadInput and PadInput:IsA("ModuleScript") then
+                return require(PadInput);
+            end;
+
+            return nil;
+        end);
+
+        if not success3 or type(result3) ~= "table" then
+            result3 = false;
+        end;
+
+        u108.pad47 = result3;
+    end;
+
+    local pad47 = u108.pad47;
+    local v1535;
+
+    if pad47 == false then
+        v1535 = false;
+    else
+        v1535 = pad47.on() and pad47.promptUses(Enum.KeyCode.ButtonX);
+    end;
+
+    return v1535;
+end;
+
+local function onReloadAction(p1536: string, p1537: any, p1538: userdata) -- Line: 6801
+    -- upvalues: u108 (copy), startReload (copy)
+    if u108.padPrompt47(p1538) then
+        return Enum.ContextActionResult.Pass;
+    end;
+
+    if p1537 == Enum.UserInputState.Begin then
+        startReload();
+    end;
+
+    return Enum.ContextActionResult.Sink;
+end;
+
+function u108.unload254() -- Line: 6814
+    -- upvalues: u17 (copy), u18 (copy), LocalPlayer (copy), panelOpen (copy), u108 (copy), magOf (copy), u62 (copy)
+    local itemId = u17.itemId;
+    local selSlot70 = u17.selSlot70;
+    local InventoryAction = u18.InventoryAction;
+
+    if u17.kind == "gun" and not u17.reload then
+        local humanoid = u17.humanoid;
+        local v1539;
+
+        if u17.character == nil or (u17.character.Parent == nil or (humanoid == nil or humanoid.Health <= 0)) then
+            v1539 = false;
+        else
+            v1539 = LocalPlayer:GetAttribute("Dead") ~= true;
+        end;
+
+        local v1540 = v1539 and not panelOpen() and LocalPlayer:GetAttribute("InvLoaded") == true;
+
+        if v1540 and (type(itemId) == "string" and (type(selSlot70) == "number" and InventoryAction)) then
+            local os_clock_ret = os.clock();
+
+            if os_clock_ret - (u108.unloadAt254 or 0) < 0.4 then
+                return;
+            end;
+
+            u108.unloadAt254 = os_clock_ret;
+
+            if magOf(itemId) >= 1 then
+                pcall(function() -- Line: 6828
+                    -- upvalues: InventoryAction (copy), selSlot70 (copy)
+                    InventoryAction:FireServer({
+                        op = "unload",
+                        slot = selSlot70
+                    });
+                end);
+
+                return;
+            end;
+
+            local os_clock_ret2 = os.clock();
+
+            if os_clock_ret2 - u17.lastHintAt < 0.5 and u62.hint.Text == "NOTHING LOADED" then
+                return;
+            end;
+
+            u17.lastHintAt = os_clock_ret2;
+            u17.hintUntil = os_clock_ret2 + 1.4;
+            u62.hint.Text = "NOTHING LOADED";
+            u62.hint.TextTransparency = 0;
+            u62.hint.TextStrokeTransparency = 0.5;
+            u62.hint.Visible = true;
+        end;
+    end;
+end;
+
+local function onUnloadAction(p1541: string, p1542: any, p1543: userdata) -- Line: 6833
+    -- upvalues: u108 (copy)
+    if p1542 == Enum.UserInputState.Begin then
+        u108.unload254();
+    end;
+
+    return Enum.ContextActionResult.Sink;
+end;
+
+function u108.switchAmmo296() -- Line: 6844
+    -- upvalues: u17 (copy), LocalPlayer (copy), panelOpen (copy), u108 (copy), u62 (copy), u18 (copy), Items (copy), u931 (ref)
+    local def = u17.def;
+    local itemId = u17.itemId;
+
+    if u17.kind == "gun" and (def and not u17.reload) then
+        local humanoid = u17.humanoid;
+        local v1544;
+
+        if u17.character == nil or (u17.character.Parent == nil or (humanoid == nil or humanoid.Health <= 0)) then
+            v1544 = false;
+        else
+            v1544 = LocalPlayer:GetAttribute("Dead") ~= true;
+        end;
+
+        local v1545 = v1544 and not panelOpen() and LocalPlayer:GetAttribute("InvLoaded") == true;
+
+        if v1545 and type(itemId) == "string" then
+            local os_clock_ret = os.clock();
+
+            if os_clock_ret - (u108.ammoAt296 or 0) < 0.4 then
+                return;
+            end;
+
+            u108.ammoAt296 = os_clock_ret;
+
+            if #u108.typesOf296(itemId, def) < 2 then
+                return;
+            end;
+
+            local u1546 = u108.nextAmmo296();
+
+            if not u1546 then
+                local os_clock_ret2 = os.clock();
+
+                if os_clock_ret2 - u17.lastHintAt < 0.5 and u62.hint.Text == "NO OTHER AMMO" then
+                    return;
+                end;
+
+                u17.lastHintAt = os_clock_ret2;
+                u17.hintUntil = os_clock_ret2 + 1.4;
+                u62.hint.Text = "NO OTHER AMMO";
+                u62.hint.TextTransparency = 0;
+                u62.hint.TextStrokeTransparency = 0.5;
+                u62.hint.Visible = true;
+
+                return;
+            end;
+
+            local Reload = u18.Reload;
+
+            if not Reload then
+                return;
+            end;
+
+            pcall(function() -- Line: 6866
+                -- upvalues: Reload (copy), u1546 (copy)
+                Reload:FireServer({
+                    ammo = u1546
+                });
+            end);
+            local selSlot70 = u17.selSlot70;
+            local v1547;
+
+            if type(selSlot70) == "number" and Items.Saturday() then
+                v1547 = itemId .. "#" .. selSlot70;
+            else
+                v1547 = itemId;
+            end;
+
+            u17.mags[v1547] = 0;
+            u17.ammo296[v1547] = u1546;
+            u17.sel296[itemId] = u1546;
+            u17.reserveTaken = 0;
+            local v1548, v1549 = u108.reload334(def, 0, itemId);
+            u17.reload = {
+                confirmed = false,
+                empty = true,
+                itemId = itemId,
+                start = os_clock_ret,
+                ends = os_clock_ret + v1548,
+                sentAt = os_clock_ret,
+                rounds = v1549
+            };
+            u17.wantShot = false;
+            local v1550 = Items.Get(u1546);
+            local string_upper = string.upper;
+
+            if v1550 and type(v1550.name) == "string" then
+                u1546 = v1550.name;
+            end;
+
+            local v1551 = string_upper(u1546);
+            local os_clock_ret2 = os.clock();
+
+            if os_clock_ret2 - u17.lastHintAt >= 0.5 or u62.hint.Text ~= v1551 then
+                u17.lastHintAt = os_clock_ret2;
+                u17.hintUntil = os_clock_ret2 + 1.4;
+                u62.hint.Text = v1551;
+                u62.hint.TextTransparency = 0;
+                u62.hint.TextStrokeTransparency = 0.5;
+                u62.hint.Visible = true;
+            end;
+
+            u931();
+        end;
+    end;
+end;
+
+local function onAmmoAction(p1552: string, p1553: any, p1554: userdata) -- Line: 6882
+    -- upvalues: u108 (copy)
+    if p1553 == Enum.UserInputState.Begin then
+        u108.switchAmmo296();
+    end;
+
+    return Enum.ContextActionResult.Sink;
+end;
+
+function u108.inspect288() -- Line: 6892
+    -- upvalues: u108 (copy), u17 (copy), u288 (copy), LocalPlayer (copy), panelOpen (copy), u14 (copy), u931 (ref)
+    local VA = u108.VA;
+    local os_clock_ret = os.clock();
+
+    if VA and (VA.INSPECT and not (u17.inspect or (u17.kind ~= "gun" or not (u17.tool and (u288.info and not u17.reload))))) then
+        local humanoid = u17.humanoid;
+        local v1555;
+
+        if u17.character == nil or (u17.character.Parent == nil or (humanoid == nil or humanoid.Health <= 0)) then
+            v1555 = false;
+        else
+            v1555 = LocalPlayer:GetAttribute("Dead") ~= true;
+        end;
+
+        local v1556 = v1555 and not panelOpen() and LocalPlayer:GetAttribute("InvLoaded") == true;
+
+        if v1556 then
+            if u17.ads > 0.05 or (u17.adsMouse or (u17.adsPad or (u17.adsTouch or u17.sprintVis > 0.2))) or (u17.mouseHeld or u17.actionHeld or (u17.wantShot or u108.menuOpen288())) then
+                return;
+            end;
+
+            if os_clock_ret - u17.equipAt < u14.EQUIP_TIME then
+                return;
+            end;
+
+            local BOLT_CYCLE = VA.BOLT_CYCLE;
+
+            if ((u108.style(u17.itemId, u17.def) ~= "bolt" or not BOLT_CYCLE) and 0.35 or BOLT_CYCLE.delay + BOLT_CYCLE.dur) > os_clock_ret - u17.lastShot then
+                return;
+            end;
+
+            u17.inspect = {
+                caption = nil,
+                at = os_clock_ret,
+                itemId = u17.itemId,
+                tool = u17.tool
+            };
+            u931();
+        end;
+    end;
+end;
+
+function u108.menuOpen288() -- Line: 6914
+    -- upvalues: u13 (copy), PlayerGui (copy)
+    for _, v in ipairs(u13.INSPECT_PANELS288) do
+        local v1557 = PlayerGui:FindFirstChild(v);
+
+        if v1557 ~= nil and v1557:GetAttribute("Open") == true then
+            return true;
+        end;
+    end;
+
+    return false;
+end;
+
+function u108.inspectCheck288(p1558: number, p1559: boolean, p1560: boolean, p1561: boolean) -- Line: 6926
+    -- upvalues: u17 (copy), u108 (copy)
+    local inspect = u17.inspect;
+    local v1562 = u108.VA and u108.VA.INSPECT;
+
+    if not inspect then
+        return;
+    end;
+
+    if not (v1562 and (p1559 and not (u17.reload or (p1560 or p1561)))) or (u17.mouseHeld or u17.actionHeld or (u17.wantShot or (u17.itemId ~= inspect.itemId or (u17.tool ~= inspect.tool or (p1558 - inspect.at >= v1562.dur or u108.menuOpen288()))))) then
+        u17.inspect = nil;
+    end;
+end;
+
+function u108.skinCaption288(p1563: userdata?) -- Line: 6939
+    -- upvalues: u108 (copy), Fust (copy), u15 (copy)
+    if p1563 then
+        p1563 = p1563:GetAttribute("WSkin");
+    end;
+
+    if type(p1563) ~= "string" or (p1563 == "" or p1563 == "default") then
+        return nil;
+    end;
+
+    if u108.wsMod == nil then
+        local WeaponSkins = Fust:FindFirstChild("WeaponSkins");
+        local success3, result3 = pcall(function() -- Line: 6946
+            -- upvalues: WeaponSkins (copy)
+            if WeaponSkins and WeaponSkins:IsA("ModuleScript") then
+                return require(WeaponSkins);
+            end;
+
+            return nil;
+        end);
+
+        if not success3 or type(result3) ~= "table" then
+            result3 = false;
+        end;
+
+        u108.wsMod = result3;
+    end;
+
+    local wsMod = u108.wsMod;
+    local v1564;
+
+    if wsMod and type(wsMod.Get) == "function" then
+        v1564 = wsMod.Get(p1563);
+    else
+        v1564 = nil;
+    end;
+
+    if type(v1564) ~= "table" or type(v1564.name) ~= "string" then
+        return nil;
+    end;
+
+    local function esc(p1565: string) -- Line: 6956
+        return string.gsub(string.gsub(string.gsub(p1565, "&", "&amp;"), "<", "&lt;"), ">", "&gt;");
+    end;
+
+    local v1566 = wsMod.RARITY and wsMod.RARITY[v1564.rarity];
+    local v1567;
+
+    if v1566 and typeof(v1566.color) == "Color3" then
+        v1567 = v1566.color;
+    else
+        v1567 = u15.text;
+    end;
+
+    local v1568 = (not v1566 or type(v1566.name) ~= "string") and "" or string.upper(v1566.name);
+    local string_format = string.format;
+    local v1569 = v1567:ToHex();
+    local string_upper_ret = string.upper(v1564.name);
+
+    return string_format("<font color=\"#%s\">%s</font>\n<font size=\"13\" color=\"#%s\">%s</font>", v1569, string.gsub(string.gsub(string.gsub(string_upper_ret, "&", "&amp;"), "<", "&lt;"), ">", "&gt;"), u15.text:ToHex(), (string.gsub(string.gsub(string.gsub(v1568, "&", "&amp;"), "<", "&lt;"), ">", "&gt;")));
+end;
+
+function u108.caption288(p1570: number) -- Line: 6967
+    -- upvalues: u17 (copy), u108 (copy), u62 (copy), u15 (copy)
+    local inspect = u17.inspect;
+    local v1571 = u108.VA and u108.VA.INSPECT;
+    local inspect288 = u62.inspect288;
+
+    if inspect and (v1571 and inspect.caption == nil) then
+        inspect.caption = u108.skinCaption288(inspect.tool) or false;
+    end;
+
+    if not (inspect and (v1571 and inspect.caption)) then
+        if inspect288 and inspect288.Visible then
+            inspect288.Visible = false;
+        end;
+
+        return;
+    end;
+
+    if not inspect288 then
+        local v1572 = {
+            Name = "InspectSkin",
+            BackgroundTransparency = 1,
+            TextSize = 22,
+            RichText = true,
+            TextStrokeTransparency = 0.5,
+            Text = "",
+            Visible = false,
+            ZIndex = 2,
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromOffset(0, -130),
+            Size = UDim2.fromOffset(380, 46),
+            Font = Enum.Font.Oswald,
+            TextColor3 = u15.text,
+            TextStrokeColor3 = u15.black,
+            Parent = u62.center
+        };
+        inspect288 = Instance.new("TextLabel");
+        local v1573 = nil;
+
+        if v1572 then
+            for i, v in pairs(v1572) do
+                if i == "Parent" then
+                    v1573 = v;
+                else
+                    inspect288[i] = v;
+                end;
+            end;
+        end;
+
+        if v1573 then
+            inspect288.Parent = v1573;
+        end;
+
+        u62.inspect288 = inspect288;
+    end;
+
+    local v1574 = v1571.caption or { 0.12, 0.88 };
+    local v1575 = (p1570 - inspect.at) / v1571.dur;
+    local math_min_ret = math.min((v1575 - v1574[1]) / 0.06, (v1574[2] - v1575) / 0.06);
+    local math_clamp_ret = math.clamp(math_min_ret, 0, 1);
+
+    if inspect288.Text ~= inspect.caption then
+        inspect288.Text = inspect.caption;
+    end;
+
+    inspect288.TextTransparency = 1 - math_clamp_ret;
+    inspect288.TextStrokeTransparency = 1 - math_clamp_ret * 0.5;
+    inspect288.Visible = math_clamp_ret > 0;
+end;
+
+local function onInspectAction(p1576: string, p1577: any, p1578: userdata) -- Line: 7011
+    -- upvalues: u108 (copy)
+    if p1577 == Enum.UserInputState.Begin then
+        u108.inspect288();
+    end;
+
+    return Enum.ContextActionResult.Sink;
+end;
+
+local function onCancelAction(p1579: string, p1580: any, p1581: userdata) -- Line: 7020
+    -- upvalues: u17 (copy), releaseWind (copy), u108 (copy), startWind (copy)
+    if p1580 == Enum.UserInputState.Begin then
+        if u17.wind then
+            u108.cancelWind302();
+        elseif u108.lob302() then
+            startWind(true);
+        else
+            u108.tryPlace();
+        end;
+
+        return Enum.ContextActionResult.Sink;
+    end;
+
+    if not ((p1580 == Enum.UserInputState.End or p1580 == Enum.UserInputState.Cancel) and (u17.wind and u17.windLob302)) then
+        return Enum.ContextActionResult.Pass;
+    end;
+
+    releaseWind(p1580 == Enum.UserInputState.Cancel, true);
+
+    return Enum.ContextActionResult.Sink;
+end;
+
+local function setTouch(u1582: string, u1583: string, u1584: string) -- Line: 7038
+    -- upvalues: ContextActionService (copy), u12 (ref), u13 (copy)
+    pcall(function() -- Line: 7039
+        -- upvalues: ContextActionService (ref), u1582 (copy), u1583 (copy), u12 (ref), u13 (ref), u1584 (copy)
+        ContextActionService:SetTitle(u1582, u1583);
+
+        if u12 then
+            u12.place(u1582, u13.SLOT[u1584], u1583);
+
+            return;
+        end;
+
+        ContextActionService:SetPosition(u1582, u13.TOUCH[u1584]);
+    end);
+end;
+
+local function bindActions(p1585: string?) -- Line: 7049
+    -- upvalues: u17 (copy), u13 (copy), ContextActionService (copy), u108 (copy), u12 (ref), onFireAction (copy), onAimAction (copy), onReloadAction (copy), result (ref), onUnloadAction (copy), onInspectAction (copy), onAmmoAction (copy), onCancelAction (copy)
+    if p1585 == u17.actionsKind then
+        return;
+    end;
+
+    for _, v in pairs(u13.ACT) do
+        ContextActionService:UnbindAction(v);
+    end;
+
+    if u108.light320 then
+        local light320 = u108.light320;
+        u108.light320.on = false;
+        light320.key = nil;
+    end;
+
+    u17.actionHeld = false;
+    u17.adsPad = false;
+    u17.adsTouch = false;
+
+    if u12 then
+        u12.setActive(u13.ACT.AIM, false);
+    end;
+
+    u17.actionsKind = p1585;
+
+    if p1585 == "gun" then
+        ContextActionService:BindAction(u13.ACT.FIRE, onFireAction, true, Enum.KeyCode.ButtonR2);
+        ContextActionService:BindAction(u13.ACT.AIM, onAimAction, true, Enum.KeyCode.ButtonL2);
+        local RELOAD = u13.ACT.RELOAD;
+        local v1586 = not u108.ownReload112();
+        local v1587 = Enum.ContextActionPriority.Medium.Value - 1;
+        local v1588;
+
+        if result then
+            v1588 = result.key("reload");
+        else
+            v1588 = Enum.KeyCode.R;
+        end;
+
+        ContextActionService:BindActionAtPriority(RELOAD, onReloadAction, v1586, v1587, v1588, Enum.KeyCode.ButtonX);
+        local UNLOAD = u13.ACT.UNLOAD;
+        local v1589 = Enum.ContextActionPriority.Medium.Value - 1;
+        local v1590;
+
+        if result then
+            v1590 = result.key("unload");
+        else
+            v1590 = Enum.KeyCode.B;
+        end;
+
+        ContextActionService:BindActionAtPriority(UNLOAD, onUnloadAction, false, v1589, v1590);
+        local INSPECT = u13.ACT.INSPECT;
+        local v1591 = Enum.ContextActionPriority.Medium.Value - 1;
+        local v1592;
+
+        if result then
+            v1592 = result.key("inspect");
+        else
+            v1592 = Enum.KeyCode.I;
+        end;
+
+        ContextActionService:BindActionAtPriority(INSPECT, onInspectAction, false, v1591, v1592);
+        local AMMO = u13.ACT.AMMO;
+        local v1593 = Enum.ContextActionPriority.Medium.Value - 1;
+        local v1594;
+
+        if result then
+            v1594 = result.key("ammoType");
+        else
+            v1594 = Enum.KeyCode.Z;
+        end;
+
+        ContextActionService:BindActionAtPriority(AMMO, onAmmoAction, false, v1593, v1594, Enum.KeyCode.DPadDown);
+        local FIRE = u13.ACT.FIRE;
+        local u1595 = "FIRE";
+        local u1596 = "FIRE";
+        pcall(function() -- Line: 7039
+            -- upvalues: ContextActionService (ref), FIRE (copy), u1595 (copy), u12 (ref), u13 (ref), u1596 (copy)
+            ContextActionService:SetTitle(FIRE, u1595);
+
+            if u12 then
+                u12.place(FIRE, u13.SLOT[u1596], u1595);
+
+                return;
+            end;
+
+            ContextActionService:SetPosition(FIRE, u13.TOUCH[u1596]);
+        end);
+        local AIM = u13.ACT.AIM;
+        local u1597 = "AIM";
+        local u1598 = "AIM";
+        pcall(function() -- Line: 7039
+            -- upvalues: ContextActionService (ref), AIM (copy), u1597 (copy), u12 (ref), u13 (ref), u1598 (copy)
+            ContextActionService:SetTitle(AIM, u1597);
+
+            if u12 then
+                u12.place(AIM, u13.SLOT[u1598], u1597);
+
+                return;
+            end;
+
+            ContextActionService:SetPosition(AIM, u13.TOUCH[u1598]);
+        end);
+
+        if not u108.ownReload112() then
+            local RELOAD2 = u13.ACT.RELOAD;
+            local u1599 = "RELOAD";
+            local u1600 = "RELOAD";
+            pcall(function() -- Line: 7039
+                -- upvalues: ContextActionService (ref), RELOAD2 (copy), u1599 (copy), u12 (ref), u13 (ref), u1600 (copy)
+                ContextActionService:SetTitle(RELOAD2, u1599);
+
+                if u12 then
+                    u12.place(RELOAD2, u13.SLOT[u1600], u1599);
+
+                    return;
+                end;
+
+                ContextActionService:SetPosition(RELOAD2, u13.TOUCH[u1600]);
+            end);
+        end;
+    elseif p1585 == "throw" then
+        ContextActionService:BindAction(u13.ACT.THROW, onFireAction, true, Enum.KeyCode.ButtonR2);
+        local THROW = u13.ACT.THROW;
+        local u1601 = "THROW";
+        local u1602 = "THROW";
+        pcall(function() -- Line: 7039
+            -- upvalues: ContextActionService (ref), THROW (copy), u1601 (copy), u12 (ref), u13 (ref), u1602 (copy)
+            ContextActionService:SetTitle(THROW, u1601);
+
+            if u12 then
+                u12.place(THROW, u13.SLOT[u1602], u1601);
+
+                return;
+            end;
+
+            ContextActionService:SetPosition(THROW, u13.TOUCH[u1602]);
+        end);
+        ContextActionService:BindAction(u13.ACT.CANCEL, onCancelAction, true, Enum.KeyCode.ButtonL2);
+        local CANCEL = u13.ACT.CANCEL;
+        local u1603 = u108.lob302() and "TOSS" or "PLACE";
+        local u1604 = "PLACE";
+        pcall(function() -- Line: 7039
+            -- upvalues: ContextActionService (ref), CANCEL (copy), u1603 (copy), u12 (ref), u13 (ref), u1604 (copy)
+            ContextActionService:SetTitle(CANCEL, u1603);
+
+            if u12 then
+                u12.place(CANCEL, u13.SLOT[u1604], u1603);
+
+                return;
+            end;
+
+            ContextActionService:SetPosition(CANCEL, u13.TOUCH[u1604]);
+        end);
+    end;
+end;
+
+if result then
+    result.changed(function() -- Line: 7093
+        -- upvalues: u17 (copy), ContextActionService (copy), u13 (copy), onReloadAction (copy), u108 (copy), result (ref), onUnloadAction (copy), onInspectAction (copy), onAmmoAction (copy), u12 (ref)
+        if u17.actionsKind == "gun" then
+            pcall(function() -- Line: 7095
+                -- upvalues: ContextActionService (ref), u13 (ref), onReloadAction (ref), u108 (ref), result (ref), onUnloadAction (ref), onInspectAction (ref), onAmmoAction (ref), u12 (ref)
+                ContextActionService:UnbindAction(u13.ACT.RELOAD);
+                ContextActionService:BindActionAtPriority(u13.ACT.RELOAD, onReloadAction, not u108.ownReload112(), Enum.ContextActionPriority.Medium.Value - 1, result.key("reload"), Enum.KeyCode.ButtonX);
+                ContextActionService:UnbindAction(u13.ACT.UNLOAD);
+                ContextActionService:BindActionAtPriority(u13.ACT.UNLOAD, onUnloadAction, false, Enum.ContextActionPriority.Medium.Value - 1, result.key("unload"));
+                ContextActionService:UnbindAction(u13.ACT.INSPECT);
+                ContextActionService:BindActionAtPriority(u13.ACT.INSPECT, onInspectAction, false, Enum.ContextActionPriority.Medium.Value - 1, result.key("inspect"));
+                ContextActionService:UnbindAction(u13.ACT.AMMO);
+                ContextActionService:BindActionAtPriority(u13.ACT.AMMO, onAmmoAction, false, Enum.ContextActionPriority.Medium.Value - 1, result.key("ammoType"), Enum.KeyCode.DPadDown);
+
+                if not u108.ownReload112() then
+                    local RELOAD = u13.ACT.RELOAD;
+                    local u1605 = "RELOAD";
+                    local u1606 = "RELOAD";
+                    pcall(function() -- Line: 7039
+                        -- upvalues: ContextActionService (ref), RELOAD (copy), u1605 (copy), u12 (ref), u13 (ref), u1606 (copy)
+                        ContextActionService:SetTitle(RELOAD, u1605);
+
+                        if u12 then
+                            u12.place(RELOAD, u13.SLOT[u1606], u1605);
+
+                            return;
+                        end;
+
+                        ContextActionService:SetPosition(RELOAD, u13.TOUCH[u1606]);
+                    end);
+                end;
+            end);
+        end;
+    end);
+end;
+
+u108.reload112 = {
+    gui = nil,
+    btn = nil,
+    ring = nil,
+    size = 0
+};
+
+function u108.ownReload112() -- Line: 7122
+    -- upvalues: UserInputService (copy), result (ref)
+    local TouchEnabled = UserInputService.TouchEnabled;
+
+    if TouchEnabled then
+        if result == nil then
+            TouchEnabled = false;
+        else
+            TouchEnabled = result.on() == true;
+        end;
+    end;
+
+    return TouchEnabled;
+end;
+
+function u108.discGap112(p1607, p1608) -- Line: 7129
+    local v1609 = p1607.x + p1607.w / 2 - (p1608.x + p1608.w / 2);
+    local v1610 = p1607.y + p1607.h / 2 - (p1608.y + p1608.h / 2);
+
+    return math.sqrt(v1609 * v1609 + v1610 * v1610) - math.min(p1607.w, p1607.h) / 2 - math.min(p1608.w, p1608.h) / 2;
+end;
+
+function u108.reloadSpot112(u1611: any, u1612: number, u1613: number, u1614: number) -- Line: 7142
+    -- upvalues: u108 (copy)
+    local v1615;
+
+    if type(u1611) == "table" then
+        v1615 = u1611.tertiary;
+    else
+        v1615 = false;
+    end;
+
+    if type(v1615) ~= "table" then
+        return nil;
+    end;
+
+    local v1616 = type(u1611.gap) ~= "number" and 10 or u1611.gap;
+
+    local function onScreen(p1617) -- Line: 7148
+        -- upvalues: u1614 (copy), u1612 (copy), u1613 (copy)
+        local v1618;
+
+        if p1617.x >= 0 and (u1614 <= p1617.y and p1617.x + p1617.w <= u1612) then
+            v1618 = p1617.y + p1617.h <= u1613;
+        else
+            v1618 = false;
+        end;
+
+        return v1618;
+    end;
+
+    local function clearOf(p1619: any, p1620: table, p1621: table) -- Line: 7151
+        -- upvalues: u1611 (copy), u108 (ref)
+        for _, v in ipairs(p1620) do
+            local v1622 = u1611[v];
+
+            if type(v1622) == "table" and u108.discGap112(p1619, v1622) < 2 then
+                return false;
+            end;
+        end;
+
+        for _, v in ipairs(p1621) do
+            local v1623 = u1611[v];
+
+            if type(v1623) == "table" and (p1619.x < v1623.x + v1623.w + 2 and (v1623.x < p1619.x + p1619.w + 2 and (p1619.y < v1623.y + v1623.h + 2 and v1623.y < p1619.y + p1619.h + 2))) then
+                return false;
+            end;
+        end;
+
+        return true;
+    end;
+
+    local v1624;
+
+    if v1615.x >= 0 and (u1614 <= v1615.y and v1615.x + v1615.w <= u1612) then
+        v1624 = v1615.y + v1615.h <= u1613;
+    else
+        v1624 = false;
+    end;
+
+    if v1624 and clearOf(v1615, { "primary", "secondary", "jump" }, {}) then
+        return v1615;
+    end;
+
+    local v1625;
+
+    if type(u1611.floorY) == "number" then
+        v1625 = u1611.floorY;
+    else
+        v1625 = u1614;
+    end;
+
+    local math_max_ret = math.max(u1614, v1625);
+    local v1626 = {};
+
+    for _, v in ipairs({ v1615.w, (math.min(v1615.w, 44)) }) do
+        local v1627 = v;
+
+        for _, v3 in ipairs({ "primary", "secondary" }) do
+            local v1628 = u1611[v3];
+
+            if type(v1628) == "table" then
+                table.insert(v1626, {
+                    x = v1628.x - v1616 - v1627,
+                    y = v1628.y + (v1628.h - v1627) / 2,
+                    w = v1627,
+                    h = v1627
+                });
+                table.insert(v1626, {
+                    x = v1628.x + (v1628.w - v1627) / 2,
+                    y = v1628.y - v1616 - v1627,
+                    w = v1627,
+                    h = v1627
+                });
+                table.insert(v1626, {
+                    x = v1628.x - v1616 - v1627,
+                    y = v1628.y - v1616 - v1627,
+                    w = v1627,
+                    h = v1627
+                });
+            end;
+        end;
+    end;
+
+    for _, v in ipairs(v1626) do
+        local math_floor_ret = math.floor(v.x + 0.5);
+        local math_floor_ret2 = math.floor(v.y + 0.5);
+        v.x = math_floor_ret;
+        v.y = math_floor_ret2;
+    end;
+
+    for _, v in ipairs({ math_max_ret, u1614 }) do
+        local v1629 = v;
+
+        for _, v3 in ipairs(v1626) do
+            local v1630;
+
+            if v3.x >= 0 and (u1614 <= v3.y and v3.x + v3.w <= u1612) then
+                v1630 = v3.y + v3.h <= u1613;
+            else
+                v1630 = false;
+            end;
+
+            if v1630 and (v1629 <= v3.y and clearOf(v3, { "primary", "secondary", "jump", "sprint", "crouch" }, { "auto", "action", "actionAll", "band" })) then
+                return v3;
+            end;
+        end;
+    end;
+
+    return v1615;
+end;
+
+function u108.reloadWanted112() -- Line: 7196
+    -- upvalues: u108 (copy), u17 (copy), LocalPlayer (copy), UserInputService (copy), u12 (ref)
+    if u108.ownReload112() and u17.kind == "gun" then
+        local humanoid = u17.humanoid;
+        local v1631;
+
+        if u17.character == nil or (u17.character.Parent == nil or (humanoid == nil or humanoid.Health <= 0)) then
+            v1631 = false;
+        else
+            v1631 = LocalPlayer:GetAttribute("Dead") ~= true;
+        end;
+
+        if v1631 then
+            if UserInputService:GetLastInputType() ~= Enum.UserInputType.Touch and (UserInputService.KeyboardEnabled and UserInputService.MouseEnabled) then
+                return false;
+            end;
+
+            if u12 and type(u12.hidden) == "function" then
+                local success3, result3 = pcall(u12.hidden);
+
+                if success3 and result3 then
+                    return false;
+                end;
+            end;
+
+            return true;
+        end;
+    end;
+
+    return false;
+end;
+
+function u108.reloadBuild112() -- Line: 7213
+    -- upvalues: u108 (copy), u15 (copy), make (copy), startReload (copy), PlayerGui (copy)
+    local reload112 = u108.reload112;
+
+    if reload112.gui then
+        return;
+    end;
+
+    local v1632 = {
+        Name = "FustReloadButton",
+        ResetOnSpawn = false,
+        IgnoreGuiInset = true,
+        DisplayOrder = 4,
+        ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    };
+    local ScreenGui2 = Instance.new("ScreenGui");
+    local v1633 = nil;
+
+    if v1632 then
+        for i, v in pairs(v1632) do
+            if i == "Parent" then
+                v1633 = v;
+            else
+                ScreenGui2[i] = v;
+            end;
+        end;
+    end;
+
+    if v1633 then
+        ScreenGui2.Parent = v1633;
+    end;
+
+    local v1634 = {
+        Transparency = 0.55,
+        Thickness = 1.5,
+        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+        Color = u15.text
+    };
+    local UIStroke = Instance.new("UIStroke");
+    local v1635 = nil;
+
+    if v1634 then
+        for i, v in pairs(v1634) do
+            if i == "Parent" then
+                v1635 = v;
+            else
+                UIStroke[i] = v;
+            end;
+        end;
+    end;
+
+    if v1635 then
+        UIStroke.Parent = v1635;
+    end;
+
+    local v1636 = {
+        Name = "Reload",
+        Text = "RELOAD",
+        TextSize = 12,
+        TextWrapped = true,
+        AutoButtonColor = false,
+        Selectable = false,
+        Active = true,
+        BackgroundTransparency = 0.32,
+        BorderSizePixel = 0,
+        Visible = false,
+        Font = Enum.Font.GothamBold,
+        TextColor3 = u15.text,
+        BackgroundColor3 = Color3.fromHex("151816"),
+        Size = UDim2.fromOffset(56, 56),
+        Parent = ScreenGui2
+    };
+    local v1637 = {};
+    local v1638 = {
+        CornerRadius = UDim.new(1, 0)
+    };
+    local UICorner = Instance.new("UICorner");
+    local v1639 = nil;
+
+    if v1638 then
+        for i, v in pairs(v1638) do
+            if i == "Parent" then
+                v1639 = v;
+            else
+                UICorner[i] = v;
+            end;
+        end;
+    end;
+
+    if v1639 then
+        UICorner.Parent = v1639;
+    end;
+
+    v1637[1], v1637[2] = UICorner, UIStroke;
+    local v1640 = make("TextButton", v1636, v1637);
+    v1640.InputBegan:Connect(function(p1641: userdata) -- Line: 7243
+        -- upvalues: startReload (ref), u108 (ref)
+        if p1641.UserInputType == Enum.UserInputType.Touch and p1641.UserInputState == Enum.UserInputState.Begin then
+            startReload();
+            u108.reloadRefresh112();
+        end;
+    end);
+    v1640.Activated:Connect(function() -- Line: 7249
+        -- upvalues: startReload (ref), u108 (ref)
+        startReload();
+        u108.reloadRefresh112();
+    end);
+    reload112.gui = ScreenGui2;
+    reload112.btn = v1640;
+    reload112.ring = UIStroke;
+    ScreenGui2.Parent = PlayerGui;
+end;
+
+function u108.reloadRefresh112() -- Line: 7257
+    -- upvalues: u108 (copy), u12 (ref), u17 (copy), u15 (copy)
+    local v1642 = u108.reloadWanted112();
+    local reload112 = u108.reload112;
+
+    if not reload112.gui then
+        if not v1642 then
+            return;
+        end;
+
+        u108.reloadBuild112();
+    end;
+
+    local btn = reload112.btn;
+
+    if v1642 then
+        local workspace_CurrentCamera3 = workspace.CurrentCamera;
+        local v1643;
+
+        if workspace_CurrentCamera3 then
+            v1643 = workspace_CurrentCamera3.ViewportSize;
+        else
+            v1643 = Vector2.new(1280, 720);
+        end;
+
+        local v1644 = game:GetService("GuiService"):GetGuiInset().Y + 8;
+        local v1645 = nil;
+
+        if u12 and type(u12.get) == "function" then
+            local success3, result3 = pcall(u12.get);
+
+            if success3 then
+                v1645 = u108.reloadSpot112(result3, v1643.X, v1643.Y, v1644);
+            end;
+        end;
+
+        local v1646 = v1645 or {
+            w = 56,
+            h = 56,
+            x = math.floor(v1643.X * 0.745),
+            y = math.floor(v1643.Y * 0.525)
+        };
+        local UDim2_fromOffset_ret = UDim2.fromOffset(v1646.x, v1646.y);
+        local UDim2_fromOffset_ret2 = UDim2.fromOffset(v1646.w, v1646.h);
+
+        if btn.Position ~= UDim2_fromOffset_ret then
+            btn.Position = UDim2_fromOffset_ret;
+        end;
+
+        if btn.Size ~= UDim2_fromOffset_ret2 then
+            btn.Size = UDim2_fromOffset_ret2;
+        end;
+
+        if reload112.size ~= v1646.w then
+            reload112.size = v1646.w;
+            local v1647 = math.clamp(v1646.w * 0.2, 11, 20) + 0.5;
+            btn.TextSize = math.floor(v1647);
+        end;
+
+        local v1648 = u17.reload ~= nil;
+        local v1649;
+
+        if v1648 then
+            v1649 = u15.rust;
+        else
+            v1649 = Color3.fromHex("151816");
+        end;
+
+        btn.BackgroundColor3 = v1649;
+        btn.BackgroundTransparency = v1648 and 0.12 or 0.32;
+        local ring = reload112.ring;
+        local v1650;
+
+        if v1648 then
+            v1650 = u15.rust;
+        else
+            v1650 = u15.text;
+        end;
+
+        ring.Color = v1650;
+        ring.Transparency = v1648 and 0 or 0.55;
+    end;
+
+    if btn.Visible ~= v1642 then
+        btn.Visible = v1642;
+    end;
+end;
+
+if u108.ownReload112() then
+    task.spawn(function() -- Line: 7305
+        -- upvalues: u12 (ref), u108 (copy)
+        local v1651 = false;
+
+        while true do
+            if not (v1651 or (not u12 or type(u12.onChanged) ~= "function")) then
+                pcall(u12.onChanged, function() -- Line: 7310
+                    -- upvalues: u108 (ref)
+                    pcall(u108.reloadRefresh112);
+                end);
+                v1651 = true;
+            end;
+
+            local success3, result3 = pcall(u108.reloadRefresh112);
+
+            if not success3 then
+                warn("[Fust] FustGuns: RELOAD button:", result3);
+            end;
+
+            task.wait(0.2);
+        end;
+    end);
+end;
+
+UserInputService.InputBegan:Connect(function(p1652, p1653) -- Line: 7323
+    -- upvalues: u1 (copy), u17 (copy), tryShoot (copy), u931 (ref), startWind (copy), u108 (copy)
+    if u1.lmb(p1652, p1653) then
+        if p1653 then
+            return;
+        end;
+
+        u17.mouseHeld = true;
+
+        if u17.kind then
+            if u17.kind == "gun" then
+                u17.wantShot = true;
+                u17.wantShotAt = os.clock();
+                u17.autoDry = false;
+                tryShoot(false);
+                u931();
+
+                return;
+            end;
+
+            if u17.kind == "throw" then
+                startWind();
+            end;
+        end;
+    elseif u1.rmb(p1652, p1653) then
+        if u17.kind == "gun" then
+            u17.adsMouse = u1.aim(u17.adsMouse, true);
+            u931();
+
+            return;
+        end;
+
+        if u17.kind == "throw" then
+            if u17.wind then
+                u108.cancelWind302();
+
+                return;
+            end;
+
+            if not p1653 then
+                if u108.lob302() then
+                    startWind(true);
+
+                    return;
+                end;
+
+                u108.tryPlace();
+            end;
+        end;
+    end;
+end);
+UserInputService.InputEnded:Connect(function(p1654) -- Line: 7350
+    -- upvalues: u1 (copy), u17 (copy), releaseWind (copy)
+    if u1.lmb(p1654) then
+        u17.mouseHeld = false;
+
+        if not (u17.mouseHeld or u17.actionHeld) and u17.kind == "throw" then
+            releaseWind(false, false);
+        end;
+    elseif u1.rmb(p1654) then
+        u17.adsMouse = u1.aim(u17.adsMouse, false);
+
+        if u17.kind == "throw" and (u17.wind and u17.windLob302) then
+            releaseWind(false, true);
+        end;
+    end;
+end);
+
+local function clearWeapon() -- Line: 7366
+    -- upvalues: u17 (copy), LocalPlayer (copy), u108 (copy), u288 (copy), u62 (copy), setVMShown (copy), destroyVM (copy), u1139 (copy), u13 (copy), ContextActionService (copy), u12 (ref)
+    local humanoid = u17.humanoid;
+    local v1655;
+
+    if u17.character == nil or (u17.character.Parent == nil or (humanoid == nil or humanoid.Health <= 0)) then
+        v1655 = false;
+    else
+        v1655 = LocalPlayer:GetAttribute("Dead") ~= true;
+    end;
+
+    if v1655 then
+        pcall(u108.holsterVM);
+
+        if u17.kind == "throw" and os.clock() - u17.throwAnimAt < 1 then
+            local v1656 = u288.armHideUntil or 0;
+            local v1657 = os.clock() + 0.5;
+            u288.armHideUntil = math.max(v1656, v1657);
+        end;
+    end;
+
+    u17.windLob302 = nil;
+    u17.pinAt302 = nil;
+    u17.throwFrom302 = nil;
+    u17.unwind302 = nil;
+    u17.reload = nil;
+    u17.inspect = nil;
+
+    if u62.inspect288 then
+        u62.inspect288.Visible = false;
+    end;
+
+    u17.wind = nil;
+    u17.wantShot = false;
+    u17.autoDry = false;
+    u17.wispUntil = 0;
+    u17.adsMouse = false;
+    u17.adsPad = false;
+    u17.adsTouch = false;
+    pcall(u108.setSens, nil);
+    u108.resetAnim();
+    setVMShown(false);
+    destroyVM();
+
+    if u1139.shown then
+        u1139.shown = false;
+
+        for _, v in ipairs(u1139.dots) do
+            v.Parent = nil;
+        end;
+
+        u1139.marker.Parent = nil;
+    end;
+
+    if u17.actionsKind ~= nil then
+        for _, v in pairs(u13.ACT) do
+            ContextActionService:UnbindAction(v);
+        end;
+
+        if u108.light320 then
+            local light320 = u108.light320;
+            u108.light320.on = false;
+            light320.key = nil;
+        end;
+
+        u17.actionHeld = false;
+        u17.adsPad = false;
+        u17.adsTouch = false;
+
+        if u12 then
+            u12.setActive(u13.ACT.AIM, false);
+        end;
+
+        u17.actionsKind = nil;
+    end;
+
+    if u17.toolAddConn then
+        u17.toolAddConn:Disconnect();
+        u17.toolAddConn = nil;
+    end;
+
+    u17.tool = nil;
+    u17.itemId = nil;
+    u17.def = nil;
+    u17.kind = nil;
+    u17.pendingSpent = 0;
+    u17.reserveTaken = 0;
+end;
+
+local function refreshWeapon() -- Line: 7401
+    -- upvalues: u17 (copy), Items (copy), LocalPlayer (copy), u108 (copy), clearWeapon (copy), u288 (copy), u13 (copy), bindActions (copy), u931 (ref)
+    local v1658 = nil;
+    local v1659 = nil;
+    local v1660 = nil;
+    local character = u17.character;
+
+    if character then
+        for _, child in ipairs(character:GetChildren()) do
+            if child:IsA("Tool") then
+                local Attribute = child:GetAttribute("ItemId");
+                local v1661;
+
+                if type(Attribute) == "string" then
+                    v1661 = Items.Get(Attribute);
+                else
+                    v1661 = nil;
+                end;
+
+                if v1661 then
+                    if v1661.weapon == "gun" or v1661.weapon == "throw" then
+                        v1659 = v1661;
+                        v1660 = Attribute;
+                        v1658 = child;
+                    end;
+
+                    break;
+                end;
+            end;
+        end;
+    end;
+
+    local v1662, v1663;
+
+    if v1658 or not u17.foodId then
+        v1662 = v1659;
+        v1663 = v1658;
+    else
+        local humanoid = u17.humanoid;
+        local v1664;
+
+        if u17.character == nil or (u17.character.Parent == nil or (humanoid == nil or humanoid.Health <= 0)) then
+            v1664 = false;
+        else
+            v1664 = LocalPlayer:GetAttribute("Dead") ~= true;
+        end;
+
+        if v1664 then
+            v1662 = Items.Get(u17.foodId);
+
+            if v1662 then
+                v1663 = u108.foodModel(u17.foodId, v1662);
+            else
+                v1663 = nil;
+            end;
+
+            if v1663 then
+                v1660 = u17.foodId;
+            else
+                v1662 = v1659;
+                v1663 = v1658;
+            end;
+        else
+            v1662 = v1659;
+            v1663 = v1658;
+        end;
+    end;
+
+    if v1663 == u17.tool and v1660 == u17.itemId then
+        return;
+    end;
+
+    clearWeapon();
+
+    if v1663 and v1662 then
+        local v1665 = v1662.kind == "food" and "food" or v1662.weapon;
+        u17.tool = v1663;
+        u17.def = v1662;
+        u17.itemId = v1660;
+        u17.kind = v1665;
+        u17.vmDirty = true;
+        u17.equipAt = os.clock() + ((not u288.holster or v1662.weapon ~= "gun") and 0 or u13.HOLSTER_TIME * 0.6);
+        u17.throwAnimAt = (-1 / 0);
+        u17.toolAddConn = v1663.DescendantAdded:Connect(function(p1666) -- Line: 7441
+            -- upvalues: u17 (ref)
+            if p1666:IsA("BasePart") then
+                u17.vmDirty = true;
+            end;
+        end);
+        bindActions(u17.kind);
+
+        if u931 then
+            u931();
+        end;
+    end;
+end;
+
+u17.refreshWeapon = refreshWeapon;
+
+local function unwatchTools() -- Line: 7455
+    -- upvalues: u17 (copy)
+    for _, v in pairs(u17.toolConns) do
+        v:Disconnect();
+    end;
+
+    table.clear(u17.toolConns);
+end;
+
+local function watchTool(p1667: userdata) -- Line: 7462
+    -- upvalues: u17 (copy), refreshWeapon (copy)
+    if not u17.toolConns[p1667] then
+        u17.toolConns[p1667] = p1667:GetAttributeChangedSignal("ItemId"):Connect(refreshWeapon);
+    end;
+end;
+
+local function dropCharacter() -- Line: 7468
+    -- upvalues: u17 (copy), clearWeapon (copy), u108 (copy)
+    for _, v in ipairs(u17.charConns) do
+        v:Disconnect();
+    end;
+
+    table.clear(u17.charConns);
+
+    for _, v in pairs(u17.toolConns) do
+        v:Disconnect();
+    end;
+
+    table.clear(u17.toolConns);
+    clearWeapon();
+    table.clear(u17.mags);
+    u17.seed = nil;
+    u17.character = nil;
+    u17.humanoid = nil;
+    u17.root = nil;
+    u17.ownParams = nil;
+    u108.shellParams = nil;
+end;
+
+local function onCharacter(p1668: userdata) -- Line: 7482
+    -- upvalues: dropCharacter (copy), u17 (copy), u11 (ref), refreshWeapon (copy), clearWeapon (copy)
+    dropCharacter();
+    u17.character = p1668;
+    local Humanoid = p1668:WaitForChild("Humanoid", 10);
+
+    if u17.character ~= p1668 then
+        return;
+    end;
+
+    u17.humanoid = Humanoid;
+    u17.root = p1668:FindFirstChild("HumanoidRootPart");
+
+    if u11 and Humanoid then
+        pcall(u11.AirFor, Humanoid);
+    end;
+
+    table.insert(u17.charConns, p1668.ChildAdded:Connect(function(p1669) -- Line: 7494
+        -- upvalues: u17 (ref), refreshWeapon (ref)
+        if not p1669:IsA("Tool") then
+            if p1669.Name == "HumanoidRootPart" then
+                u17.root = p1669;
+            end;
+
+            return;
+        end;
+
+        if not u17.toolConns[p1669] then
+            u17.toolConns[p1669] = p1669:GetAttributeChangedSignal("ItemId"):Connect(refreshWeapon);
+        end;
+
+        refreshWeapon();
+    end));
+    table.insert(u17.charConns, p1668.ChildRemoved:Connect(function(p1670) -- Line: 7502
+        -- upvalues: u17 (ref), refreshWeapon (ref)
+        if p1670:IsA("Tool") then
+            local v1671 = u17.toolConns[p1670];
+
+            if v1671 then
+                v1671:Disconnect();
+                u17.toolConns[p1670] = nil;
+            end;
+
+            refreshWeapon();
+        end;
+    end));
+
+    if Humanoid then
+        table.insert(u17.charConns, Humanoid.Died:Connect(function() -- Line: 7513
+            -- upvalues: clearWeapon (ref), u17 (ref)
+            clearWeapon();
+            table.clear(u17.mags);
+        end));
+    end;
+
+    for _, child in ipairs(p1668:GetChildren()) do
+        if child:IsA("Tool") and not u17.toolConns[child] then
+            u17.toolConns[child] = child:GetAttributeChangedSignal("ItemId"):Connect(refreshWeapon);
+        end;
+    end;
+
+    refreshWeapon();
+end;
+
+LocalPlayer.CharacterAdded:Connect(onCharacter);
+LocalPlayer.CharacterRemoving:Connect(dropCharacter);
+
+if LocalPlayer.Character then
+    task.spawn(onCharacter, LocalPlayer.Character);
+end;
+
+local function hideHud() -- Line: 7534
+    -- upvalues: u62 (copy)
+    u62.ammo.Visible = false;
+
+    if u62.AH then
+        u62.AH.hide("guns");
+    end;
+
+    u62.ring.Visible = false;
+
+    for _, v in ipairs(u62.ticks) do
+        v.frame.Visible = false;
+    end;
+end;
+
+local function updateTicks(p1672: userdata, p1673: boolean, p1674: number) -- Line: 7545
+    -- upvalues: u62 (copy), u108 (copy), u13 (copy), shotSpread (copy), u17 (copy)
+    if not p1673 then
+        for _, v in ipairs(u62.ticks) do
+            if v.frame.Visible then
+                v.frame.Visible = false;
+            end;
+        end;
+
+        return;
+    end;
+
+    local v1675, v1676 = u108.motion();
+    local v1677 = v1676 or u13.MOVE_SPEED < v1675;
+    local v1678 = shotSpread(u17.def, true) + (not v1677 and 0 or u13.VISUAL_BLOOM);
+    local v1679 = u108.shell320(u17.def);
+
+    if v1679 then
+        v1678 = v1678 * v1679.spreadMult;
+    end;
+
+    local ViewportSize = p1672.ViewportSize;
+    local v1680 = math.rad(p1672.FieldOfView) / 2;
+    local math_tan_ret = math.tan(v1680);
+    local math_rad_ret = math.rad(v1678);
+    local v1681 = math.tan(math_rad_ret) / math.max(math_tan_ret, 0.001) * (ViewportSize.Y / 2) / math.max(u17.scale, 0.1);
+    local math_clamp_ret = math.clamp(v1681, u13.TICK_MIN_GAP, u13.TICK_MAX_GAP);
+    local v1682 = u17;
+    v1682.spreadPx = v1682.spreadPx + (math_clamp_ret - u17.spreadPx) * math.min(1, p1674 * 14);
+    local v1683 = u17.spreadPx + 3 * u17.kick;
+    local v1684 = math.clamp(u17.ads, 0, 1) * 0.92 + 0.08;
+
+    for _, v in ipairs(u62.ticks) do
+        local v1685 = v1683 + u13.TICK_LEN / 2;
+        v.frame.Position = UDim2.fromOffset(v.dx * v1685, v.dy * v1685);
+        v.frame.BackgroundTransparency = v1684;
+        v.stroke.Transparency = v1684 * 0.5 + 0.5;
+        v.frame.Visible = v1684 < 0.98;
+    end;
+end;
+
+local function updateRing(p1686: number, p1687: boolean) -- Line: 7576
+    -- upvalues: u17 (copy), u62 (copy), u13 (copy), u15 (copy)
+    local reload = u17.reload;
+
+    if not (p1687 and reload) then
+        if u62.ring.Visible then
+            u62.ring.Visible = false;
+            u17.ringLit = -1;
+        end;
+
+        return;
+    end;
+
+    local v1688 = (p1686 - reload.start) / math.max(0.05, reload.ends - reload.start);
+    local v1689 = math.clamp(v1688, 0, 1) * u13.RING_DOTS + 0.5;
+    local math_floor_ret = math.floor(v1689);
+
+    if math_floor_ret ~= u17.ringLit then
+        u17.ringLit = math_floor_ret;
+
+        for i, v in ipairs(u62.dots) do
+            if i <= math_floor_ret then
+                local v1690;
+
+                if reload.confirmed then
+                    v1690 = u15.white;
+                else
+                    v1690 = u15.text;
+                end;
+
+                v.BackgroundColor3 = v1690;
+                v.BackgroundTransparency = 0.08;
+            else
+                v.BackgroundColor3 = u15.black;
+                v.BackgroundTransparency = 0.55;
+            end;
+        end;
+    end;
+
+    u62.ring.Visible = true;
+end;
+
+function u62.ammoHud() -- Line: 7604
+    -- upvalues: u62 (copy), Fust (copy)
+    if u62.AH == nil or u62.AH == false and os.clock() - (u62.ahAt or 0) > 5 then
+        u62.AH = false;
+        u62.ahAt = os.clock();
+        local AmmoHud = Fust:FindFirstChild("AmmoHud");
+        local success3, result3 = pcall(function() -- Line: 7609
+            -- upvalues: AmmoHud (copy)
+            if AmmoHud and AmmoHud:IsA("ModuleScript") then
+                return require(AmmoHud);
+            end;
+
+            return nil;
+        end);
+
+        if success3 and (type(result3) == "table" and type(result3.set) == "function") then
+            u62.AH = result3;
+        elseif not u62.ahWarned then
+            u62.ahWarned = true;
+            warn("[Fust] FustGuns: ReplicatedStorage.Fust.AmmoHud missing - the ammo counter stays by the crosshair");
+        end;
+    end;
+
+    return u62.AH or nil;
+end;
+
+function u62.ammoName(p1691) -- Line: 7622
+    -- upvalues: u108 (copy), Items (copy), u62 (copy), UserInputService (copy), result (ref)
+    if u108.ammoNow296 then
+        p1691 = u108.ammoNow296();
+    elseif p1691 then
+        p1691 = p1691.ammo;
+    end;
+
+    local v1692;
+
+    if type(p1691) == "string" then
+        v1692 = Items.Get(p1691);
+    else
+        v1692 = nil;
+    end;
+
+    local v1693 = (not v1692 or type(v1692.name) ~= "string") and "" or v1692.name;
+    local v1694 = u108.nextAmmo296 and u108.nextAmmo296() ~= nil;
+
+    if not v1694 then
+        return v1693;
+    end;
+
+    local os_clock_ret = os.clock();
+
+    if os_clock_ret - (u62.ammoKeyAt296 or (-1 / 0)) > 0.5 then
+        u62.ammoKeyAt296 = os_clock_ret;
+        local v1695 = "Z";
+
+        if UserInputService:GetLastInputType().Name:find("Gamepad") then
+            v1695 = "DPAD ↓";
+        elseif UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
+            v1695 = "TAP";
+        elseif result and result.on() then
+            v1695 = string.upper(result.label("ammoType"));
+        end;
+
+        u62.ammoKey296 = v1695;
+    end;
+
+    local ammoCache296 = u62.ammoCache296;
+
+    if not (ammoCache296 and (ammoCache296.name == v1693 and ammoCache296.key == u62.ammoKey296)) then
+        ammoCache296 = {
+            name = v1693,
+            key = u62.ammoKey296,
+            text = v1693 .. "  [" .. tostring(u62.ammoKey296) .. "]"
+        };
+        u62.ammoCache296 = ammoCache296;
+    end;
+
+    return ammoCache296.text;
+end;
+
+local function updateAmmo(p1696: boolean) -- Line: 7653
+    -- upvalues: u62 (copy), u17 (copy), magOf (copy), magSizeOf (copy), reserve (copy), reloadKeyText (copy), u108 (copy), u15 (copy)
+    local v1697 = u62.ammoHud();
+
+    if v1697 then
+        if u62.ammo.Visible then
+            u62.ammo.Visible = false;
+        end;
+
+        if not p1696 then
+            v1697.hide("guns");
+
+            return;
+        end;
+
+        local def = u17.def;
+
+        if u17.kind == "gun" then
+            local v1698 = magOf(u17.itemId);
+            local v1699 = magSizeOf(u17.itemId, def);
+            local v1700 = reserve();
+            local os_clock_ret = os.clock();
+
+            if v1700 > 0 and (v1698 <= 0 and os_clock_ret - (u62.keyAt or (-1 / 0)) > 0.5) then
+                local v1701 = reloadKeyText();
+                u62.keyAt = os_clock_ret;
+                u62.keyText = v1701;
+            end;
+
+            local v1702;
+
+            if v1698 > 0 or u17.reload then
+                v1702 = nil;
+            else
+                v1702 = v1700 <= 0 and "NO AMMO" or u62.keyText;
+            end;
+
+            local v1703;
+
+            if def then
+                v1703 = def.name;
+            else
+                v1703 = def;
+            end;
+
+            v1697.set("guns", v1703, u62.ammoName(def), v1698, v1700, v1699, v1697.isLow(v1698, v1699), v1702);
+
+            if type(v1697.setTap) == "function" then
+                local setTap = v1697.setTap;
+                local v1704;
+
+                if u108.nextAmmo296() == nil then
+                    v1704 = nil;
+                else
+                    v1704 = u108.switchAmmo296;
+                end;
+
+                setTap("guns", v1704);
+
+                return;
+            end;
+        else
+            local itemId = u17.itemId;
+            local v1705;
+
+            if type(itemId) == "string" then
+                if u17.pendingSpent > 0 and os.clock() - u17.lastSpentAt > 1.5 then
+                    u17.pendingSpent = 0;
+                end;
+
+                v1705 = math.max(0, (u17.counts[itemId] or 0) - u17.pendingSpent);
+            else
+                v1705 = 0;
+            end;
+
+            if def then
+                def = def.name;
+            end;
+
+            v1697.set("guns", def, "", v1705, nil, nil, v1705 <= 0, v1705 <= 0 and "NONE LEFT" or nil);
+
+            if type(v1697.setTap) == "function" then
+                v1697.setTap("guns", nil);
+            end;
+        end;
+
+        return;
+    end;
+
+    if p1696 and u108.reflex141 then
+        p1696 = false;
+    end;
+
+    if not p1696 then
+        if u62.ammo.Visible then
+            u62.ammo.Visible = false;
+        end;
+
+        return;
+    end;
+
+    local v1706, v1707;
+
+    if u17.kind == "gun" then
+        local v1708 = magOf(u17.itemId);
+        v1706 = string.format("%d<font size=\"13\" color=\"#%s\"> / %d</font>", v1708, u15.dim, (reserve()));
+
+        if v1708 > 0 then
+            v1707 = u15.text;
+        else
+            v1707 = u15.rustLight;
+        end;
+    else
+        local itemId = u17.itemId;
+        local v1709;
+
+        if type(itemId) == "string" then
+            if u17.pendingSpent > 0 and os.clock() - u17.lastSpentAt > 1.5 then
+                u17.pendingSpent = 0;
+            end;
+
+            v1709 = math.max(0, (u17.counts[itemId] or 0) - u17.pendingSpent);
+        else
+            v1709 = 0;
+        end;
+
+        v1706 = string.format("%d ×", v1709);
+
+        if v1709 > 0 then
+            v1707 = u15.text;
+        else
+            v1707 = u15.rustLight;
+        end;
+    end;
+
+    if v1706 ~= u17.lastAmmoText then
+        u17.lastAmmoText = v1706;
+        u62.ammo.Text = v1706;
+        u62.ammo.TextColor3 = v1707;
+    end;
+
+    u62.ammo.Visible = true;
+end;
+
+function u62.updateCrosshairFade() -- Line: 7713
+    -- upvalues: u13 (copy), u17 (copy), u62 (copy), PlayerGui (copy)
+    local CROSSHAIR_FADE_FROM = u13.CROSSHAIR_FADE_FROM;
+    local v1710 = (u17.ads - CROSSHAIR_FADE_FROM) / math.max(1 - 2 * CROSSHAIR_FADE_FROM, 0.05);
+    local v1711 = math.clamp(v1710, 0, 1) * math.clamp(u13.ADS_DOT_FADE, 0, 1) * 50 + 0.5;
+    local v1712 = math.floor(v1711) / 50;
+
+    if v1712 == u17.crossFade then
+        return;
+    end;
+
+    local gatherGui = u62.gatherGui;
+
+    if not gatherGui or gatherGui.Parent ~= PlayerGui then
+        gatherGui = PlayerGui:FindFirstChild("FustGather");
+        u62.gatherGui = gatherGui;
+    end;
+
+    if gatherGui then
+        gatherGui:SetAttribute("AimFade", v1712);
+        u17.crossFade = v1712;
+    end;
+end;
+
+local function updateHint(p1713: number) -- Line: 7732
+    -- upvalues: u62 (copy), u17 (copy)
+    if not u62.hint.Visible then
+        return false;
+    end;
+
+    local v1714 = u17.hintUntil - p1713;
+
+    if v1714 <= 0 then
+        u62.hint.Visible = false;
+
+        return false;
+    end;
+
+    local v1715 = v1714 > 0.3 and 0 or 1 - v1714 / 0.3;
+    u62.hint.TextTransparency = v1715;
+    u62.hint.TextStrokeTransparency = 0.5 + 0.5 * v1715;
+
+    return true;
+end;
+
+function u108.optFov() -- Line: 7750
+    -- upvalues: LocalPlayer (copy)
+    local Attribute = LocalPlayer:GetAttribute("OptFov");
+
+    if type(Attribute) == "number" and (Attribute >= 40 and Attribute <= 120) then
+        return Attribute;
+    end;
+
+    return nil;
+end;
+
+function u108.zoomFov(p1716: number, p1717: number) -- Line: 7755
+    if math.abs(p1716 - 70) < 1e-6 then
+        return p1717;
+    end;
+
+    local v1718 = math.rad(p1717) / 2;
+    local v1719 = math.tan(v1718) / 0.7002075382097097;
+    local math_clamp_ret = math.clamp(p1716, 1, 120);
+    local v1720 = math.rad(math_clamp_ret) / 2;
+    local v1721 = math.tan(v1720) * v1719;
+    local v1722 = math.atan(v1721) * 2;
+    local math_deg_ret = math.deg(v1722);
+
+    return math.min(p1716, math_deg_ret);
+end;
+
+u108.Att140 = nil;
+
+function u108.attMod140() -- Line: 7771
+    -- upvalues: u108 (copy), Fust (copy)
+    if u108.Att140 == nil then
+        local success3, result3 = pcall(function() -- Line: 7773
+            -- upvalues: Fust (ref)
+            local Attachments = Fust:FindFirstChild("Attachments");
+
+            if Attachments and Attachments:IsA("ModuleScript") then
+                return require(Attachments);
+            end;
+
+            return nil;
+        end);
+
+        if not success3 or type(result3) ~= "table" then
+            result3 = false;
+        end;
+
+        u108.Att140 = result3;
+    end;
+
+    return u108.Att140 or nil;
+end;
+
+function u108.handAtt140() -- Line: 7782
+    -- upvalues: u17 (copy)
+    local selSlot70 = u17.selSlot70;
+    local v1723 = selSlot70 and u17.slotM70 and u17.slotM70[selSlot70];
+
+    if v1723 and (v1723.id == u17.itemId and type(v1723.a) == "string") then
+        return v1723.a;
+    end;
+
+    return nil;
+end;
+
+function u108.sightSpread140() -- Line: 7791
+    -- upvalues: u108 (copy)
+    local v1724 = u108.handAtt140();
+    local v1725;
+
+    if v1724 then
+        v1725 = u108.attMod140();
+    else
+        v1725 = v1724;
+    end;
+
+    if v1725 then
+        return v1725.SpreadMult(v1724);
+    end;
+
+    return nil;
+end;
+
+u108.NO_ATT296 = {
+    recoilPitch = 1,
+    recoilYaw = 1,
+    hip = 1,
+    cone = 1,
+    speed = 1,
+    damage = 1,
+    adsTime = 1,
+    quiet = false,
+    loud = false,
+    laser = false,
+    rate = 1,
+    light = false
+};
+
+function u108.attStats296() -- Line: 7799
+    -- upvalues: u108 (copy)
+    local v1726 = u108.handAtt140();
+    local v1727;
+
+    if v1726 then
+        v1727 = u108.attMod140();
+    else
+        v1727 = v1726;
+    end;
+
+    if v1727 and type(v1727.Stats) == "function" then
+        local success3, result3 = pcall(v1727.Stats, v1726);
+
+        if success3 and type(result3) == "table" then
+            return result3;
+        end;
+    end;
+
+    return u108.NO_ATT296;
+end;
+
+function u108.rate320() -- Line: 7812
+    -- upvalues: u108 (copy)
+    local rate = u108.attStats296().rate;
+    local v1728;
+
+    if type(rate) == "number" and (rate == rate and rate > (-1 / 0)) then
+        v1728 = rate < (1 / 0);
+    else
+        v1728 = false;
+    end;
+
+    return not v1728 and 1 or math.clamp(rate, 0.7, 1.2);
+end;
+
+u13.ACT.LIGHT = "FustGunLight";
+u13.TOUCH.LIGHT = UDim2.new(0.5, 0, 0.42, 0);
+u108.light320 = {
+    on = false,
+    key = nil,
+    at = 0
+};
+
+function u108.hasLight320() -- Line: 7824
+    -- upvalues: u17 (copy), u108 (copy), Items (copy)
+    if u17.kind ~= "gun" then
+        return false;
+    end;
+
+    local v1729 = u108.handAtt140();
+    local v1730;
+
+    if v1729 == nil or type(Items.AttBySlot) ~= "function" then
+        v1730 = false;
+    else
+        v1730 = Items.AttBySlot(v1729).under == "flashlight";
+    end;
+
+    return v1730;
+end;
+
+function u108.toggleLight320() -- Line: 7831
+    -- upvalues: u18 (copy), u17 (copy), LocalPlayer (copy), panelOpen (copy), u108 (copy), u62 (copy)
+    local InventoryAction = u18.InventoryAction;
+    local os_clock_ret = os.clock();
+
+    if InventoryAction then
+        local humanoid = u17.humanoid;
+        local v1731;
+
+        if u17.character == nil or (u17.character.Parent == nil or (humanoid == nil or humanoid.Health <= 0)) then
+            v1731 = false;
+        else
+            v1731 = LocalPlayer:GetAttribute("Dead") ~= true;
+        end;
+
+        local v1732 = v1731 and not panelOpen() and LocalPlayer:GetAttribute("InvLoaded") == true;
+
+        if v1732 and os_clock_ret - u108.light320.at >= 0.25 then
+            u108.light320.at = os_clock_ret;
+            pcall(function() -- Line: 7838
+                -- upvalues: InventoryAction (copy)
+                InventoryAction:FireServer({
+                    op = "light"
+                });
+            end);
+            local Character = LocalPlayer.Character;
+
+            if Character then
+                Character = Character:FindFirstChildOfClass("Tool");
+            end;
+
+            if Character then
+                local v1733 = Character:GetAttribute("LightOn") == true and "LIGHT OFF" or "LIGHT ON";
+                local os_clock_ret2 = os.clock();
+
+                if os_clock_ret2 - u17.lastHintAt < 0.5 and u62.hint.Text == v1733 then
+                    return;
+                end;
+
+                u17.lastHintAt = os_clock_ret2;
+                u17.hintUntil = os_clock_ret2 + 1.4;
+                u62.hint.Text = v1733;
+                u62.hint.TextTransparency = 0;
+                u62.hint.TextStrokeTransparency = 0.5;
+                u62.hint.Visible = true;
+            end;
+        end;
+    end;
+end;
+
+local function onLightAction(p1734: string, p1735: any, p1736: userdata) -- Line: 7847
+    -- upvalues: u108 (copy)
+    if not u108.hasLight320() then
+        return Enum.ContextActionResult.Pass;
+    end;
+
+    if p1735 == Enum.UserInputState.Begin then
+        u108.toggleLight320();
+    end;
+
+    return Enum.ContextActionResult.Sink;
+end;
+
+function u108.lightSync320() -- Line: 7856
+    -- upvalues: u108 (copy), result (ref), ContextActionService (copy), u13 (copy), onLightAction (copy), UserInputService (copy)
+    local u1737 = u108.hasLight320();
+    local u1738;
+
+    if u1737 then
+        if result then
+            u1738 = result.key("flashlight");
+        else
+            u1738 = Enum.KeyCode.V;
+        end;
+    else
+        u1738 = nil;
+    end;
+
+    local light320 = u108.light320;
+
+    if u1737 == light320.on and u1738 == light320.key then
+        return;
+    end;
+
+    light320.on = u1737;
+    light320.key = u1738;
+    pcall(function() -- Line: 7864
+        -- upvalues: ContextActionService (ref), u13 (ref), u1737 (copy), u1738 (copy), onLightAction (ref), UserInputService (ref)
+        ContextActionService:UnbindAction(u13.ACT.LIGHT);
+
+        if u1737 and u1738 then
+            ContextActionService:BindActionAtPriority(u13.ACT.LIGHT, onLightAction, UserInputService.TouchEnabled, Enum.ContextActionPriority.Medium.Value - 1, u1738, Enum.KeyCode.DPadRight);
+
+            if UserInputService.TouchEnabled then
+                ContextActionService:SetTitle(u13.ACT.LIGHT, "LIGHT");
+                ContextActionService:SetPosition(u13.ACT.LIGHT, u13.TOUCH.LIGHT);
+            end;
+        end;
+    end);
+end;
+
+function u108.quietFlash296() -- Line: 7876
+    -- upvalues: u108 (copy)
+    local v1739 = u108.attMod140();
+
+    if v1739 then
+        v1739 = v1739.QUIET_FLASH;
+    end;
+
+    local v1740;
+
+    if type(v1739) == "number" and (v1739 == v1739 and v1739 > (-1 / 0)) then
+        v1740 = v1739 < (1 / 0);
+    else
+        v1740 = false;
+    end;
+
+    return not v1740 and 0.25 or math.clamp(v1739, 0, 1);
+end;
+
+function u108.shotVolume296(u1741: userdata, p1742: any, p1743: boolean?) -- Line: 7883
+    -- upvalues: u108 (copy)
+    local v1744 = u108.attMod140();
+
+    if not p1742.quiet then
+        if p1742.loud and not p1743 then
+            if v1744 then
+                v1744 = v1744.LOUD_VOLUME;
+            end;
+
+            local Volume = u1741.Volume;
+            local v1745;
+
+            if type(v1744) == "number" and (v1744 == v1744 and v1744 > (-1 / 0)) then
+                v1745 = v1744 < (1 / 0);
+            else
+                v1745 = false;
+            end;
+
+            u1741.Volume = Volume * (not v1745 and 1.3 or math.clamp(v1744, 1, 2));
+        end;
+
+        return;
+    end;
+
+    if v1744 then
+        v1744 = v1744.QUIET_VOLUME;
+    end;
+
+    local Volume = u1741.Volume;
+    local v1746;
+
+    if type(v1744) == "number" and (v1744 == v1744 and v1744 > (-1 / 0)) then
+        v1746 = v1744 < (1 / 0);
+    else
+        v1746 = false;
+    end;
+
+    u1741.Volume = Volume * (not v1746 and 0.35 or math.clamp(v1744, 0.05, 1));
+    pcall(function() -- Line: 7888
+        -- upvalues: u1741 (copy)
+        local v1747 = {
+            HighGain = -14,
+            MidGain = -6,
+            LowGain = -2,
+            Parent = u1741
+        };
+        local EqualizerSoundEffect = Instance.new("EqualizerSoundEffect");
+        local v1748 = nil;
+
+        if v1747 then
+            for i, v in pairs(v1747) do
+                if i == "Parent" then
+                    v1748 = v;
+                else
+                    EqualizerSoundEffect[i] = v;
+                end;
+            end;
+        end;
+
+        if v1748 then
+            EqualizerSoundEffect.Parent = v1748;
+        end;
+    end);
+end;
+
+function u108.scopeMag140() -- Line: 7898
+    -- upvalues: u17 (copy), u108 (copy)
+    local def = u17.def;
+
+    if def and (type(def.scope) == "number" and def.scope > 1) then
+        return def.scope;
+    end;
+
+    local v1749 = u108.handAtt140();
+    local v1750;
+
+    if v1749 then
+        v1750 = u108.attMod140();
+    else
+        v1750 = v1749;
+    end;
+
+    if not v1750 then
+        return 0;
+    end;
+
+    local _, v1751 = v1750.Zoom(v1749);
+
+    return v1751;
+end;
+
+function u108.opticMag290() -- Line: 7914
+    -- upvalues: u17 (copy), u108 (copy)
+    local def = u17.def;
+
+    if def and (type(def.scope) == "number" and def.scope > 1) then
+        return 0;
+    end;
+
+    local v1752 = u108.handAtt140();
+    local v1753;
+
+    if v1752 then
+        v1753 = u108.attMod140();
+    else
+        v1753 = v1752;
+    end;
+
+    if not v1753 or type(v1753.Mag) ~= "function" then
+        return 0;
+    end;
+
+    local v1754 = v1753.Mag(v1752);
+
+    return (type(v1754) ~= "number" or v1754 <= 1) and 0 or v1754;
+end;
+
+function u108.sightAdsMult290() -- Line: 7928
+    -- upvalues: u108 (copy)
+    local v1755 = u108.handAtt140();
+    local v1756;
+
+    if v1755 then
+        v1756 = u108.attMod140();
+    else
+        v1756 = v1755;
+    end;
+
+    if not v1756 or type(v1756.AdsTimeMult) ~= "function" then
+        return 1;
+    end;
+
+    local v1757 = v1756.AdsTimeMult(v1755);
+
+    return (type(v1757) ~= "number" or v1757 ~= v1757) and 1 or math.clamp(v1757, 0.5, 2);
+end;
+
+function u108.sightFov140(p1758: number) -- Line: 7938
+    -- upvalues: u108 (copy)
+    local v1759 = u108.scopeMag140();
+
+    if v1759 > 1 then
+        local v1760 = math.atan(0.7002075382097097 / v1759) * 2;
+
+        return math.deg(v1760);
+    end;
+
+    local v1761 = u108.opticMag290();
+
+    if v1761 > 1 then
+        local v1762 = math.atan(0.7002075382097097 / v1761) * 2;
+        local math_deg_ret = math.deg(v1762);
+
+        return math.min(p1758, math_deg_ret);
+    end;
+
+    local v1763 = u108.handAtt140();
+    local v1764;
+
+    if v1763 then
+        v1764 = u108.attMod140();
+    else
+        v1764 = v1763;
+    end;
+
+    if v1764 then
+        local v1765 = v1764.Zoom(v1763);
+
+        if v1765 > 1 then
+            local v1766 = math.rad(p1758) / 2;
+            local v1767 = math.tan(v1766) / v1765;
+            local v1768 = math.atan(v1767) * 2;
+
+            return math.deg(v1768);
+        end;
+    end;
+
+    return p1758;
+end;
+
+u108.scoped140 = false;
+u108.scopeGui140 = nil;
+
+function u108.buildScope140() -- Line: 7962
+    -- upvalues: LocalPlayer (copy)
+    local ScreenGui2 = Instance.new("ScreenGui");
+    ScreenGui2.Name = "FustScope";
+    ScreenGui2.IgnoreGuiInset = true;
+    ScreenGui2.ResetOnSpawn = false;
+    ScreenGui2.DisplayOrder = 9;
+    ScreenGui2.Enabled = false;
+    local Frame2 = Instance.new("Frame");
+    Frame2.Name = "Hole";
+    Frame2.AnchorPoint = Vector2.new(0.5, 0.5);
+    Frame2.Position = UDim2.fromScale(0.5, 0.5);
+    Frame2.Size = UDim2.fromScale(0.9, 0.9);
+    Frame2.BackgroundTransparency = 1;
+    Frame2.Parent = ScreenGui2;
+    local UIAspectRatioConstraint = Instance.new("UIAspectRatioConstraint");
+    UIAspectRatioConstraint.AspectRatio = 1;
+    UIAspectRatioConstraint.Parent = Frame2;
+    local UICorner = Instance.new("UICorner");
+    UICorner.CornerRadius = UDim.new(0.5, 0);
+    UICorner.Parent = Frame2;
+    local UIStroke = Instance.new("UIStroke");
+    UIStroke.Name = "Dark";
+    UIStroke.Color = Color3.new(0, 0, 0);
+    UIStroke.Thickness = 2500;
+    UIStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border;
+    UIStroke.Parent = Frame2;
+    local Frame3 = Instance.new("Frame");
+    Frame3.Name = "Rim";
+    Frame3.AnchorPoint = Vector2.new(0.5, 0.5);
+    Frame3.Position = UDim2.fromScale(0.5, 0.5);
+    Frame3.Size = UDim2.fromScale(1, 1);
+    Frame3.BackgroundTransparency = 1;
+    Frame3.Parent = Frame2;
+    local UICorner2 = Instance.new("UICorner");
+    UICorner2.CornerRadius = UDim.new(0.5, 0);
+    UICorner2.Parent = Frame3;
+    local UIStroke2 = Instance.new("UIStroke");
+    UIStroke2.Color = Color3.fromRGB(18, 18, 18);
+    UIStroke2.Thickness = 10;
+    UIStroke2.Transparency = 0.25;
+    UIStroke2.ApplyStrokeMode = Enum.ApplyStrokeMode.Border;
+    UIStroke2.Parent = Frame3;
+
+    local function line(p1769: string, p1770: number, p1771: number, p1772: number, p1773: number, p1774: number, p1775: number, p1776: number) -- Line: 8004
+        -- upvalues: Frame2 (copy)
+        local Frame4 = Instance.new("Frame");
+        Frame4.Name = p1769;
+        Frame4.AnchorPoint = Vector2.new(p1770, p1771);
+        Frame4.Position = UDim2.fromScale(p1772, p1773);
+        Frame4.Size = UDim2.new(p1774, p1774 ~= 0 and 0 or p1776, p1775, p1775 ~= 0 and 0 or p1776);
+        Frame4.BackgroundColor3 = Color3.new(0, 0, 0);
+        Frame4.BorderSizePixel = 0;
+        Frame4.Parent = Frame2;
+
+        return Frame4;
+    end;
+
+    line("PostL", 0, 0.5, 0, 0.5, 0.36, 0, 5);
+    line("PostR", 1, 0.5, 1, 0.5, 0.36, 0, 5);
+    line("PostB", 0.5, 1, 0.5, 1, 0, 0.36, 5);
+    line("FineH", 0.5, 0.5, 0.5, 0.5, 0.28, 0, 1);
+    line("FineV", 0.5, 0.5, 0.5, 0.5, 0, 0.28, 1);
+
+    for i = -3, 3 do
+        local v1777;
+
+        if i == 0 then
+            v1777 = i;
+        else
+            line("Mark" .. i, 0.5, 0.5, i * 0.025 + 0.5, 0.5, 0, 0.012, 1).Size = UDim2.new(0, 1, 0.012, 0);
+            v1777 = i;
+        end;
+    end;
+
+    local Frame4 = Instance.new("Frame");
+    Frame4.Name = "Dot";
+    Frame4.AnchorPoint = Vector2.new(0.5, 0.5);
+    Frame4.Position = UDim2.fromScale(0.5, 0.5);
+    Frame4.Size = UDim2.fromOffset(4, 4);
+    Frame4.BackgroundColor3 = Color3.fromRGB(220, 40, 30);
+    Frame4.BorderSizePixel = 0;
+    Frame4.Parent = Frame2;
+    local UICorner3 = Instance.new("UICorner");
+    UICorner3.CornerRadius = UDim.new(0.5, 0);
+    UICorner3.Parent = Frame4;
+    ScreenGui2.Parent = LocalPlayer:WaitForChild("PlayerGui");
+
+    return ScreenGui2;
+end;
+
+u108.acogGui290 = nil;
+u13.ACOG_HOLE290 = 0.74;
+
+function u108.buildAcog290() -- Line: 8047
+    -- upvalues: u13 (copy), LocalPlayer (copy)
+    local ScreenGui2 = Instance.new("ScreenGui");
+    ScreenGui2.Name = "FustAcog";
+    ScreenGui2.IgnoreGuiInset = true;
+    ScreenGui2.ResetOnSpawn = false;
+    ScreenGui2.DisplayOrder = 9;
+    ScreenGui2.Enabled = false;
+    local Frame2 = Instance.new("Frame");
+    Frame2.Name = "Hole";
+    Frame2.AnchorPoint = Vector2.new(0.5, 0.5);
+    Frame2.Position = UDim2.fromScale(0.5, 0.5);
+    Frame2.Size = UDim2.fromScale(u13.ACOG_HOLE290, u13.ACOG_HOLE290);
+    Frame2.BackgroundColor3 = Color3.fromRGB(214, 226, 200);
+    Frame2.BackgroundTransparency = 0.94;
+    Frame2.BorderSizePixel = 0;
+    Frame2.Parent = ScreenGui2;
+    local UIAspectRatioConstraint = Instance.new("UIAspectRatioConstraint");
+    UIAspectRatioConstraint.AspectRatio = 1;
+    UIAspectRatioConstraint.Parent = Frame2;
+
+    local function round(p1778: userdata) -- Line: 8066
+        local UICorner = Instance.new("UICorner");
+        UICorner.CornerRadius = UDim.new(0.5, 0);
+        UICorner.Parent = p1778;
+    end;
+
+    local UICorner = Instance.new("UICorner");
+    UICorner.CornerRadius = UDim.new(0.5, 0);
+    UICorner.Parent = Frame2;
+    local UIStroke = Instance.new("UIStroke");
+    UIStroke.Name = "Dim";
+    UIStroke.Color = Color3.fromRGB(8, 9, 10);
+    UIStroke.Thickness = 2500;
+    UIStroke.Transparency = 0.45;
+    UIStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border;
+    UIStroke.Parent = Frame2;
+
+    local function ring(p1779: string, p1780, p1781: number) -- Line: 8079
+        -- upvalues: Frame2 (copy)
+        local Frame3 = Instance.new("Frame");
+        Frame3.Name = p1779;
+        Frame3.AnchorPoint = Vector2.new(0.5, 0.5);
+        Frame3.Position = UDim2.fromScale(0.5, 0.5);
+        Frame3.Size = UDim2.fromScale(1, 1);
+        Frame3.BackgroundTransparency = 1;
+        Frame3.Parent = Frame2;
+        local UICorner2 = Instance.new("UICorner");
+        UICorner2.CornerRadius = UDim.new(0.5, 0);
+        UICorner2.Parent = Frame3;
+        local UIStroke2 = Instance.new("UIStroke");
+        UIStroke2.Color = p1780;
+        UIStroke2.Transparency = p1781;
+        UIStroke2.ApplyStrokeMode = Enum.ApplyStrokeMode.Border;
+        UIStroke2.Parent = Frame3;
+
+        return Frame3;
+    end;
+
+    ring("Tube", Color3.fromRGB(26, 27, 29), 0);
+    ring("Edge", Color3.fromRGB(78, 81, 85), 0.3);
+    ring("Lens", Color3.fromRGB(120, 126, 120), 0.55);
+
+    local function bar(p1782: string, p1783, p1784, p1785: number, p1786: number, p1787: number) -- Line: 8098
+        -- upvalues: Frame2 (copy)
+        local Frame3 = Instance.new("Frame");
+        Frame3.Name = p1782;
+        Frame3.AnchorPoint = Vector2.new(0.5, 0.5);
+        Frame3.Position = UDim2.fromScale(p1785, p1786);
+        Frame3.Size = p1784;
+        Frame3.Rotation = p1787;
+        Frame3.BackgroundColor3 = p1783;
+        Frame3.BorderSizePixel = 0;
+        Frame3.Parent = Frame2;
+
+        return Frame3;
+    end;
+
+    local Color3_fromRGB_ret = Color3.fromRGB(12, 12, 12);
+    bar("HairL", Color3_fromRGB_ret, UDim2.new(0.33, 0, 0, 1), 0.165, 0.5, 0);
+    bar("HairR", Color3_fromRGB_ret, UDim2.new(0.33, 0, 0, 1), 0.835, 0.5, 0);
+    bar("Post", Color3_fromRGB_ret, UDim2.new(0, 2, 0.16, 0), 0.5, 0.615, 0);
+
+    for i, v in ipairs({ 0.07, 0.058, 0.046, 0.036, 0.026 }) do
+        bar("Drop" .. i, Color3_fromRGB_ret, UDim2.new(v, 0, 0, 2), 0.5, 0.54 + i * 0.03, 0);
+    end;
+
+    local Color3_fromRGB_ret2 = Color3.fromRGB(255, 52, 30);
+
+    for _, v in ipairs({ -1, 1 }) do
+        local v1788 = bar(v < 0 and "ChevronL" or "ChevronR", Color3_fromRGB_ret2, UDim2.new(0, 3, 0.05, 0), 0.5 + v * 0.025 * 0.788010753606722, 0.5153915368831414, -v * 52);
+        local UIStroke2 = Instance.new("UIStroke");
+        UIStroke2.Color = Color3_fromRGB_ret2;
+        UIStroke2.Thickness = 1;
+        UIStroke2.Transparency = 0.6;
+        UIStroke2.Parent = v1788;
+    end;
+
+    ScreenGui2.Parent = LocalPlayer:WaitForChild("PlayerGui");
+
+    return ScreenGui2;
+end;
+
+function u108.sizeAcog290(p1789: userdata) -- Line: 8137
+    -- upvalues: u13 (copy)
+    local workspace_CurrentCamera3 = workspace.CurrentCamera;
+    local v1790;
+
+    if workspace_CurrentCamera3 then
+        v1790 = workspace_CurrentCamera3.ViewportSize;
+    else
+        v1790 = Vector2.new(1280, 720);
+    end;
+
+    local v1791 = math.min(v1790.X, v1790.Y) * u13.ACOG_HOLE290;
+    local math_max_ret = math.max(v1791, 100);
+    local Hole = p1789:FindFirstChild("Hole");
+
+    if not Hole then
+        return;
+    end;
+
+    local v1792 = math_max_ret * 0.075;
+
+    local function setRing(p1793: string, p1794: number, p1795: number) -- Line: 8146
+        -- upvalues: Hole (copy)
+        local v1796 = Hole:FindFirstChild(p1793);
+        local v1797;
+
+        if v1796 then
+            v1797 = v1796:FindFirstChildOfClass("UIStroke");
+        else
+            v1797 = v1796;
+        end;
+
+        if v1796 and v1797 then
+            v1796.Size = UDim2.fromScale(p1794, p1794);
+            v1797.Thickness = math.max(p1795, 1);
+        end;
+    end;
+
+    local Tube = Hole:FindFirstChild("Tube");
+    local v1798;
+
+    if Tube then
+        v1798 = Tube:FindFirstChildOfClass("UIStroke");
+    else
+        v1798 = Tube;
+    end;
+
+    if Tube and v1798 then
+        Tube.Size = UDim2.fromScale(1, 1);
+        v1798.Thickness = math.max(v1792, 1);
+    end;
+
+    local v1799 = v1792 * 2 / math_max_ret + 1;
+    local math_max_ret2 = math.max(math_max_ret * 0.006, 2);
+    local Edge = Hole:FindFirstChild("Edge");
+    local v1800;
+
+    if Edge then
+        v1800 = Edge:FindFirstChildOfClass("UIStroke");
+    else
+        v1800 = Edge;
+    end;
+
+    if Edge and v1800 then
+        Edge.Size = UDim2.fromScale(v1799, v1799);
+        v1800.Thickness = math.max(math_max_ret2, 1);
+    end;
+
+    local Lens = Hole:FindFirstChild("Lens");
+    local v1801;
+
+    if Lens then
+        v1801 = Lens:FindFirstChildOfClass("UIStroke");
+    else
+        v1801 = Lens;
+    end;
+
+    if Lens and v1801 then
+        Lens.Size = UDim2.fromScale(1, 1);
+        v1801.Thickness = 1.5;
+    end;
+
+    local math_floor_ret = math.floor(math_max_ret * 0.0075 + 0.5);
+    local math_clamp_ret = math.clamp(math_floor_ret, 2, 6);
+
+    for _, v in ipairs({ "ChevronL", "ChevronR" }) do
+        local v1802 = Hole:FindFirstChild(v);
+
+        if v1802 then
+            v1802.Size = UDim2.new(0, math_clamp_ret, v1802.Size.Y.Scale, 0);
+        end;
+    end;
+end;
+
+u108.scopeKind290 = nil;
+
+function u108.scopeStep140(p1803: boolean) -- Line: 8167
+    -- upvalues: u17 (copy), u108 (copy), UserInputService (copy), u288 (copy), Folder (copy)
+    if p1803 then
+        if u17.kind == "gun" then
+            p1803 = u17.ads >= 0.92;
+        else
+            p1803 = false;
+        end;
+    end;
+
+    local v1804 = nil;
+
+    if p1803 then
+        v1804 = u108.scopeMag140() > 1 and "scope" or (u108.opticMag290() > 1 and "acog" or v1804);
+    end;
+
+    local v1805 = v1804 ~= nil;
+
+    if v1805 == u108.scoped140 and v1804 == u108.scopeKind290 then
+        return;
+    end;
+
+    u108.scoped140 = v1805;
+    u108.scopeKind290 = v1804;
+
+    if v1804 == "scope" and not u108.scopeGui140 then
+        u108.scopeGui140 = u108.buildScope140();
+    end;
+
+    if u108.scopeGui140 then
+        u108.scopeGui140.DisplayOrder = UserInputService.TouchEnabled and -6 or 9;
+        u108.scopeGui140.Enabled = v1804 == "scope";
+    end;
+
+    if v1804 == "acog" and not u108.acogGui290 then
+        u108.acogGui290 = u108.buildAcog290();
+    end;
+
+    if u108.acogGui290 then
+        local acogGui290 = u108.acogGui290;
+        acogGui290.DisplayOrder = UserInputService.TouchEnabled and -6 or 9;
+
+        if v1804 == "acog" then
+            u108.sizeAcog290(acogGui290);
+        end;
+
+        acogGui290.Enabled = v1804 == "acog";
+    end;
+
+    if not v1805 and (u288.model and u288.shown) then
+        u288.model.Parent = Folder;
+    end;
+end;
+
+u108.REFLEX141 = {
+    red_dot_sight = "dot",
+    holo_sight = "ring"
+};
+u108.REFLEX141.reflex_sight = "chevron";
+u108.CHEVRON417 = {
+    chevron = Color3.fromRGB(70, 255, 96),
+    chevron_red = Color3.fromRGB(255, 45, 30)
+};
+u108.reflex141 = nil;
+u108.reflexGui141 = nil;
+
+function u108.buildReflex141() -- Line: 8220
+    -- upvalues: LocalPlayer (copy)
+    local ScreenGui2 = Instance.new("ScreenGui");
+    ScreenGui2.Name = "FustReflex";
+    ScreenGui2.IgnoreGuiInset = true;
+    ScreenGui2.ResetOnSpawn = false;
+    ScreenGui2.DisplayOrder = 4;
+    ScreenGui2.Enabled = false;
+    local Color3_fromRGB_ret = Color3.fromRGB(255, 45, 30);
+
+    local function _(p1806: userdata) -- Line: 8228
+        local UICorner = Instance.new("UICorner");
+        UICorner.CornerRadius = UDim.new(0.5, 0);
+        UICorner.Parent = p1806;
+    end;
+
+    local Frame2 = Instance.new("Frame");
+    Frame2.Name = "Dot";
+    Frame2.AnchorPoint = Vector2.new(0.5, 0.5);
+    Frame2.Position = UDim2.fromScale(0.5, 0.5);
+    Frame2.Size = UDim2.fromOffset(6, 6);
+    Frame2.BackgroundColor3 = Color3_fromRGB_ret;
+    Frame2.BorderSizePixel = 0;
+    Frame2.Parent = ScreenGui2;
+    local UICorner = Instance.new("UICorner");
+    UICorner.CornerRadius = UDim.new(0.5, 0);
+    UICorner.Parent = Frame2;
+    local UIStroke = Instance.new("UIStroke");
+    UIStroke.Color = Color3_fromRGB_ret;
+    UIStroke.Thickness = 1.5;
+    UIStroke.Transparency = 0.6;
+    UIStroke.Parent = Frame2;
+    local Frame3 = Instance.new("Frame");
+    Frame3.Name = "Ring";
+    Frame3.AnchorPoint = Vector2.new(0.5, 0.5);
+    Frame3.Position = UDim2.fromScale(0.5, 0.5);
+    Frame3.Size = UDim2.fromOffset(46, 46);
+    Frame3.BackgroundTransparency = 1;
+    Frame3.Parent = ScreenGui2;
+    local UICorner2 = Instance.new("UICorner");
+    UICorner2.CornerRadius = UDim.new(0.5, 0);
+    UICorner2.Parent = Frame3;
+    local UIStroke2 = Instance.new("UIStroke");
+    UIStroke2.Color = Color3_fromRGB_ret;
+    UIStroke2.Thickness = 2.5;
+    UIStroke2.Transparency = 0;
+    UIStroke2.ApplyStrokeMode = Enum.ApplyStrokeMode.Border;
+    UIStroke2.Parent = Frame3;
+    local Color3_fromRGB_ret2 = Color3.fromRGB(70, 255, 96);
+
+    for _, v in ipairs({ -1, 1 }) do
+        local Frame4 = Instance.new("Frame");
+        Frame4.Name = v < 0 and "ChevronL" or "ChevronR";
+        Frame4.AnchorPoint = Vector2.new(0.5, 0.5);
+        Frame4.Position = UDim2.new(0.5, v * 6.5 * 0.6691306063588582, 0.5, 4.830441365603063);
+        Frame4.Size = UDim2.fromOffset(2, 13);
+        Frame4.Rotation = -v * 42;
+        Frame4.BackgroundColor3 = Color3_fromRGB_ret2;
+        Frame4.BorderSizePixel = 0;
+        Frame4.Visible = false;
+        Frame4.Parent = ScreenGui2;
+        local UIStroke3 = Instance.new("UIStroke");
+        UIStroke3.Color = Color3_fromRGB_ret2;
+        UIStroke3.Thickness = 1;
+        UIStroke3.Transparency = 0.6;
+        UIStroke3.Parent = Frame4;
+    end;
+
+    ScreenGui2.Parent = LocalPlayer:WaitForChild("PlayerGui");
+
+    return ScreenGui2;
+end;
+
+function u108.reflexStep141(p1807: boolean) -- Line: 8286
+    -- upvalues: u17 (copy), u108 (copy)
+    local v1808;
+
+    if p1807 and (u17.kind == "gun" and (u17.ads >= 0.85 and not u108.scoped140)) then
+        v1808 = u108.handAtt140();
+    else
+        v1808 = nil;
+    end;
+
+    local v1809;
+
+    if v1808 then
+        v1809 = u108.attMod140();
+    else
+        v1809 = v1808;
+    end;
+
+    if v1808 and (v1809 and type(v1809.Sight) == "function") then
+        v1808 = v1809.Sight(v1808);
+    end;
+
+    local v1810 = v1808 and u108.REFLEX141[v1808] or nil;
+
+    if v1810 == u108.reflex141 then
+        return;
+    end;
+
+    u108.reflex141 = v1810;
+
+    if v1810 and not u108.reflexGui141 then
+        u108.reflexGui141 = u108.buildReflex141();
+    end;
+
+    local reflexGui141 = u108.reflexGui141;
+
+    if reflexGui141 then
+        local Ring = reflexGui141:FindFirstChild("Ring");
+        local Dot = reflexGui141:FindFirstChild("Dot");
+
+        if Ring then
+            Ring.Visible = v1810 == "ring";
+        end;
+
+        if Dot then
+            local v1811;
+
+            if v1810 == "ring" then
+                v1811 = UDim2.fromOffset(5, 5);
+            else
+                v1811 = UDim2.fromOffset(6, 6);
+            end;
+
+            Dot.Size = v1811;
+            local v1812;
+
+            if v1810 == "chevron" then
+                v1812 = false;
+            else
+                v1812 = v1810 ~= "chevron_red";
+            end;
+
+            Dot.Visible = v1812;
+        end;
+
+        local v1813;
+
+        if v1810 then
+            v1813 = u108.CHEVRON417[v1810];
+        else
+            v1813 = v1810;
+        end;
+
+        for _, v in ipairs({ "ChevronL", "ChevronR" }) do
+            local v1814 = reflexGui141:FindFirstChild(v);
+
+            if v1814 then
+                v1814.Visible = v1813 ~= nil;
+
+                if v1813 then
+                    v1814.BackgroundColor3 = v1813;
+                    local v1815 = v1814:FindFirstChildOfClass("UIStroke");
+
+                    if v1815 then
+                        v1815.Color = v1813;
+                    end;
+                end;
+            end;
+        end;
+
+        reflexGui141.Enabled = v1810 ~= nil;
+    end;
+end;
+
+local function updateFov(p1816: userdata) -- Line: 8332
+    -- upvalues: u17 (copy), u108 (copy), u14 (copy), u13 (copy)
+    local ads = u17.ads;
+
+    if u17.fovBase == nil then
+        if ads <= 0 then
+            return false;
+        end;
+
+        u17.fovBase = u108.optFov() or p1816.FieldOfView;
+    end;
+
+    local fovBase = u17.fovBase;
+    local v1817 = u108.optFov();
+
+    if v1817 then
+        u17.fovBase = v1817;
+    elseif u17.fovApplied and math.abs(p1816.FieldOfView - u17.fovApplied) > 0.01 then
+        v1817 = p1816.FieldOfView;
+        u17.fovBase = v1817;
+    else
+        v1817 = fovBase;
+    end;
+
+    local v1818 = u14.GUNS[u17.itemId] or {};
+    local v1819;
+
+    if u17.itemId == nil and u17.fovTarget then
+        v1819 = u17.fovTarget;
+    else
+        local adsFov = v1818.adsFov;
+        local v1820;
+
+        if type(adsFov) == "number" and (adsFov == adsFov and adsFov > (-1 / 0)) then
+            v1820 = adsFov < (1 / 0);
+        else
+            v1820 = false;
+        end;
+
+        if v1820 then
+            v1819 = v1818.adsFov;
+        else
+            v1819 = u13.FOV_ADS;
+        end;
+    end;
+
+    if u17.itemId ~= nil then
+        v1819 = u108.sightFov140(v1819);
+    end;
+
+    u17.fovTarget = v1819;
+    local v1821 = v1817 + (math.min(v1817, u108.zoomFov(v1817, v1819)) - v1817) * math.clamp(ads, 0, 1);
+    p1816.FieldOfView = v1821;
+    u17.fovApplied = v1821;
+
+    if ads > 0 then
+        return true;
+    end;
+
+    p1816.FieldOfView = v1817;
+    u17.fovBase = nil;
+    u17.fovApplied = nil;
+
+    return false;
+end;
+
+function u108.setSens(p1822: number?) -- Line: 8373
+    -- upvalues: u17 (copy), UserInputService (copy), LocalPlayer (copy), u108 (copy)
+    if p1822 ~= nil then
+        local v1823;
+
+        if type(p1822) == "number" and (p1822 == p1822 and p1822 > (-1 / 0)) then
+            v1823 = p1822 < (1 / 0);
+        else
+            v1823 = false;
+        end;
+
+        if v1823 and p1822 < 0.999 then
+            local MouseDeltaSensitivity = UserInputService.MouseDeltaSensitivity;
+
+            if u17.sensBase == nil then
+                u17.sensBase = MouseDeltaSensitivity;
+            elseif u17.sensApplied ~= nil and math.abs(MouseDeltaSensitivity - u17.sensApplied) > 0.0001 then
+                u17.sensBase = MouseDeltaSensitivity;
+            end;
+
+            local Attribute = LocalPlayer:GetAttribute("OptAdsSens");
+            local v1824 = (type(Attribute) ~= "number" or Attribute ~= Attribute) and 1 or math.clamp(Attribute, 0.3, 2);
+            local v1825 = (type(u17.ads) ~= "number" or u17.ads ~= u17.ads) and 1 or math.clamp(u17.ads, 0, 1);
+            local success3, result3 = pcall(u108.scopeMag140);
+            local success4, result4 = pcall(u108.opticMag290);
+
+            if success3 and (type(result3) == "number" and result3 > 1) or success4 and (type(result4) == "number" and result4 > 1) then
+                v1824 = v1824 * u108.scopeSens296();
+            end;
+
+            local v1826 = u17.sensBase * math.clamp(p1822 * (1 + (v1824 - 1) * v1825), 0.02, 2);
+
+            if math.abs(v1826 - MouseDeltaSensitivity) > 0.00001 then
+                UserInputService.MouseDeltaSensitivity = v1826;
+            end;
+
+            u17.sensApplied = UserInputService.MouseDeltaSensitivity;
+
+            return;
+        end;
+    end;
+
+    if u17.sensBase ~= nil then
+        local sensBase = u17.sensBase;
+        u17.sensBase = nil;
+        u17.sensApplied = nil;
+        UserInputService.MouseDeltaSensitivity = sensBase;
+    end;
+end;
+
+function u108.zoomRatio() -- Line: 8408
+    -- upvalues: u17 (copy)
+    local fovApplied = u17.fovApplied;
+    local fovBase = u17.fovBase;
+    local v1827;
+
+    if type(fovApplied) == "number" and (fovApplied == fovApplied and fovApplied > (-1 / 0)) then
+        v1827 = fovApplied < (1 / 0);
+    else
+        v1827 = false;
+    end;
+
+    if v1827 then
+        local v1828;
+
+        if type(fovBase) == "number" and (fovBase == fovBase and fovBase > (-1 / 0)) then
+            v1828 = fovBase < (1 / 0);
+        else
+            v1828 = false;
+        end;
+
+        if v1828 and (fovBase > 1 and fovBase > fovApplied) then
+            local v1829 = math.rad(fovApplied) / 2;
+            local math_tan_ret = math.tan(v1829);
+            local v1830 = math.rad(fovBase) / 2;
+
+            return math_tan_ret / math.tan(v1830);
+        end;
+    end;
+
+    return nil;
+end;
+
+local function gunLogic(p1831: number, p1832: boolean) -- Line: 8418
+    -- upvalues: u17 (copy), u13 (copy), magOf (copy), magSizeOf (copy), reserve (copy), Items (copy), tryShoot (copy), u62 (copy), reloadKeyText (copy)
+    local def = u17.def;
+    local reload = u17.reload;
+
+    if reload then
+        if reload.confirmed or p1831 - reload.sentAt <= u13.RELOAD_CONFIRM then
+            if reload.confirmed and reload.ends <= p1831 then
+                local itemId = u17.itemId;
+                local v1833 = magOf(itemId);
+                local v1834 = magSizeOf(itemId, def) - v1833;
+                local v1835 = reserve();
+                local math_min_ret = math.min(v1834, v1835);
+
+                if math_min_ret > 0 then
+                    local mags = u17.mags;
+                    local selSlot70 = u17.selSlot70;
+
+                    if type(selSlot70) == "number" and Items.Saturday() then
+                        itemId = itemId .. "#" .. selSlot70;
+                    end;
+
+                    mags[itemId] = v1833 + math_min_ret;
+                    local v1836 = u17;
+                    v1836.reserveTaken = v1836.reserveTaken + math_min_ret;
+                    u17.reserveTakenAt = p1831;
+                end;
+
+                u17.reload = nil;
+            end;
+        else
+            u17.reload = nil;
+        end;
+    end;
+
+    if u17.wantShot and p1831 - u17.wantShotAt > u13.SHOT_BUFFER then
+        u17.wantShot = false;
+    end;
+
+    if not (u17.mouseHeld or u17.actionHeld) then
+        u17.autoDry = false;
+    end;
+
+    if p1832 and not u17.reload and (u17.wantShot or def.auto == true and (u17.mouseHeld or u17.actionHeld)) then
+        tryShoot(not u17.wantShot);
+    end;
+
+    local v1837 = u62.AH and 1 or 4;
+
+    if p1832 and not (u17.reload or (magOf(u17.itemId) >= 1 or (reserve() <= 0 or v1837 >= p1831 - u17.lastHintAt))) then
+        local v1838 = u62.keyText or reloadKeyText();
+        local os_clock_ret = os.clock();
+
+        if os_clock_ret - u17.lastHintAt < 0.5 and u62.hint.Text == v1838 then
+            return;
+        end;
+
+        u17.lastHintAt = os_clock_ret;
+        u17.hintUntil = os_clock_ret + 1.4;
+        u62.hint.Text = v1838;
+        u62.hint.TextTransparency = 0;
+        u62.hint.TextStrokeTransparency = 0.5;
+        u62.hint.Visible = true;
+    end;
+end;
+
+local function step(p1839: number) -- Line: 8455
+    -- upvalues: u17 (copy), LocalPlayer (copy), panelOpen (copy), u288 (copy), analyze (copy), u13 (copy), u108 (copy), buildVM (copy), setVMShown (copy), gunLogic (copy), updateArc (copy), u1139 (copy), u14 (copy), u263 (copy), placeVM (copy), updateFov (copy), updateAmmo (copy), updateRing (copy), updateTicks (copy), u62 (copy), u928 (copy), stepTracers (copy), stepCharges (copy), RunService (copy)
+    local os_clock_ret = os.clock();
+    local workspace_CurrentCamera3 = workspace.CurrentCamera;
+
+    if not workspace_CurrentCamera3 then
+        return;
+    end;
+
+    local CFrame2 = workspace_CurrentCamera3.CFrame;
+    local v1840;
+
+    if u17.tool == nil or u17.tool.Parent ~= u17.character and u17.kind ~= "food" then
+        v1840 = false;
+    else
+        local humanoid = u17.humanoid;
+
+        if u17.character == nil or (u17.character.Parent == nil or (humanoid == nil or humanoid.Health <= 0)) then
+            v1840 = false;
+        else
+            v1840 = LocalPlayer:GetAttribute("Dead") ~= true;
+        end;
+    end;
+
+    local v1841;
+
+    if v1840 then
+        local humanoid = u17.humanoid;
+        local v1842;
+
+        if u17.character == nil or (u17.character.Parent == nil or (humanoid == nil or humanoid.Health <= 0)) then
+            v1842 = false;
+        else
+            v1842 = LocalPlayer:GetAttribute("Dead") ~= true;
+        end;
+
+        v1841 = v1842 and not panelOpen() and LocalPlayer:GetAttribute("InvLoaded") == true;
+    else
+        v1841 = v1840;
+    end;
+
+    local v1843;
+
+    if v1840 then
+        v1843 = u17.kind == "gun";
+    else
+        v1843 = v1840;
+    end;
+
+    local v1844;
+
+    if v1840 then
+        v1844 = u17.kind == "throw";
+    else
+        v1844 = v1840;
+    end;
+
+    if v1840 and u17.vmDirty and os_clock_ret - u17.lastBuild > (u288.model == nil and 0.05 or 0.2) then
+        u17.lastBuild = os_clock_ret;
+        local tool = u17.tool;
+        local v1845 = analyze(tool, u17.kind);
+
+        if not (v1845 or (u17.kind ~= "throw" or os_clock_ret - u17.equipAt <= u13.FALLBACK_AFTER)) then
+            tool = u108.fallbackCharge(u17.itemId, u17.def);
+            v1845 = analyze(tool, u17.kind);
+
+            if not u17.fallbackOK[u17.itemId] then
+                u17.fallbackOK[u17.itemId] = true;
+                local l_warn = warn;
+                local v1846 = tostring(u17.itemId);
+                l_warn("[Fust] FustGuns: the held " .. v1846 .. " has no visible parts - showing a stand-in (check ReplicatedStorage.Fust.Models." .. tostring(u17.def and u17.def.model) .. ")");
+            end;
+        end;
+
+        if v1845 and buildVM(tool, v1845) then
+            u17.vmDirty = false;
+
+            if u288.shown then
+                setVMShown(false);
+            end;
+        end;
+    end;
+
+    if v1843 then
+        local success3, result3 = pcall(gunLogic, os_clock_ret, v1841);
+
+        if not success3 and os_clock_ret - (u17.logicWarnAt or 0) > 5 then
+            u17.logicWarnAt = os_clock_ret;
+            warn("[Fust] FustGuns: gun logic failed:", result3);
+        end;
+    end;
+
+    if v1844 and (v1841 and (u17.wind and os_clock_ret - u17.wind >= u13.ARC_DELAY)) then
+        updateArc(CFrame2, u17.windLob302 == true);
+    else
+        if u1139.shown then
+            u1139.shown = false;
+
+            for _, v in ipairs(u1139.dots) do
+                v.Parent = nil;
+            end;
+
+            u1139.marker.Parent = nil;
+        end;
+
+        if u17.wind and not v1841 then
+            u108.cancelWind302();
+        end;
+    end;
+
+    local v1847;
+
+    if v1843 then
+        if v1841 then
+            if u17.reload == nil then
+                v1847 = u17.adsMouse or (u17.adsPad or u17.adsTouch);
+            else
+                v1847 = false;
+            end;
+        else
+            v1847 = v1841;
+        end;
+    else
+        v1847 = v1843;
+    end;
+
+    u108.stepAds(v1847, p1839);
+    local Attribute = LocalPlayer:GetAttribute("SprintBlockGun");
+    local v1848;
+
+    if v1847 then
+        v1848 = v1847;
+    elseif v1843 then
+        v1848 = u17.mouseHeld or u17.actionHeld or u17.wantShot;
+    else
+        v1848 = v1843;
+    end;
+
+    if Attribute ~= v1848 then
+        local v1849;
+
+        if v1847 then
+            v1849 = v1847;
+        elseif v1843 then
+            v1849 = u17.mouseHeld or u17.actionHeld or u17.wantShot;
+        else
+            v1849 = v1843;
+        end;
+
+        LocalPlayer:SetAttribute("SprintBlockGun", v1849);
+    end;
+
+    if LocalPlayer:GetAttribute("FustAimGun") ~= (v1847 == true) then
+        LocalPlayer:SetAttribute("FustAimGun", v1847 == true);
+    end;
+
+    local v1850;
+
+    if v1847 == true then
+        v1850 = u108.scopeMag140() > 1 and true or u108.opticMag290() > 1;
+    else
+        v1850 = false;
+    end;
+
+    if LocalPlayer:GetAttribute("FustScope167") ~= v1850 then
+        LocalPlayer:SetAttribute("FustScope167", v1850);
+    end;
+
+    local v1851;
+
+    if v1843 and (v1841 and (not v1847 and u17.reload == nil)) and not (u17.mouseHeld or u17.actionHeld or (u17.wantShot or os_clock_ret - u17.lastShot <= 0.35)) then
+        v1851 = u108.sprinting((u108.motion()));
+    else
+        v1851 = false;
+    end;
+
+    local v1852;
+
+    if v1851 then
+        v1852 = u14.SPRINT_IN;
+    else
+        v1852 = u14.SPRINT_OUT;
+    end;
+
+    local v1853, v1854 = u108.spring(u17.sprintVis, u17.sprintV, v1851 and 1 or 0, v1852, p1839);
+    u17.sprintVis = v1853;
+    u17.sprintV = v1854;
+
+    if not v1851 and u17.sprintVis < 0.001 then
+        u17.sprintVis = 0;
+        u17.sprintV = 0;
+    end;
+
+    if u17.inspect then
+        u108.inspectCheck288(os_clock_ret, v1843 and v1841, v1847 == true, v1851);
+    end;
+
+    u108.caption288(os_clock_ret);
+    u108.lightSync320();
+
+    if v1843 and u17.burst > 0 then
+        local def = u17.def;
+        local rate = def.rate;
+        local v1855;
+
+        if type(rate) == "number" and (rate == rate and rate > (-1 / 0)) then
+            v1855 = rate < (1 / 0);
+        else
+            v1855 = false;
+        end;
+
+        local v1856 = not v1855 and 0.5 or def.rate;
+        local pellets = def.pellets;
+        local v1857;
+
+        if type(pellets) == "number" and (pellets == pellets and pellets > (-1 / 0)) then
+            v1857 = pellets < (1 / 0);
+        else
+            v1857 = false;
+        end;
+
+        local v1858 = v1857 and def.pellets > 1 and 1 or u13.WISP_SHOTS;
+
+        if os_clock_ret - u17.lastShot > math.max(0.15, v1856 + 0.06) then
+            if v1858 <= u17.burst then
+                u17.wispUntil = os_clock_ret + u13.WISP_TIME;
+            end;
+
+            u17.burst = 0;
+        end;
+    end;
+
+    local reloadVis = u17.reloadVis;
+    local v1859 = v1843 and u17.reload and 1 or 0;
+    local v1860 = p1839 * 6;
+    local v1861;
+
+    if reloadVis < v1859 then
+        v1861 = math.min(v1859, reloadVis + v1860);
+    else
+        v1861 = math.max(v1859, reloadVis - v1860);
+    end;
+
+    u17.reloadVis = v1861;
+
+    if u17.kick ~= 0 or u17.kickV ~= 0 then
+        local v1862 = u14.KICK_RECOVER + (u14.ADS_KICK_RECOVER - u14.KICK_RECOVER) * math.clamp(u17.ads, 0, 1);
+        local v1863, v1864 = u108.spring(u17.kick, u17.kickV, 0, v1862, p1839);
+        u17.kick = v1863;
+        u17.kickV = v1864;
+        u17.kick = math.clamp(u17.kick, -0.3, 1.5);
+
+        if math.abs(u17.kick) < 0.001 and math.abs(u17.kickV) < 0.05 then
+            u17.kick = 0;
+            u17.kickV = 0;
+        end;
+    end;
+
+    if u17.flashUntil <= os_clock_ret and u263.light.Enabled then
+        local v1865 = u263;
+        v1865.part.Transparency = 1;
+
+        for _, v in ipairs(v1865.petals) do
+            v.Transparency = 1;
+        end;
+
+        v1865.light.Enabled = false;
+    end;
+
+    if v1840 and u288.model then
+        if u288.shown ~= true then
+            u288.shown = true;
+            u108.collectHidden();
+            u17.sway = Vector3.new(0, 0, 0);
+            u17.swayV = Vector3.new(0, 0, 0);
+            u17.swayRot = Vector3.new(0, 0, 0);
+            u17.swayRotV = Vector3.new(0, 0, 0);
+            u17.lean = 0;
+            u17.leanV = 0;
+            u17.land = 0;
+            u17.landV = 0;
+            u17.prevLook = nil;
+        end;
+
+        placeVM(os_clock_ret, p1839, CFrame2);
+    elseif v1840 and u17.kind == "gun" then
+        if u288.shown ~= true then
+            u288.shown = true;
+            u108.collectHidden();
+            u17.sway = Vector3.new(0, 0, 0);
+            u17.swayV = Vector3.new(0, 0, 0);
+            u17.swayRot = Vector3.new(0, 0, 0);
+            u17.swayRotV = Vector3.new(0, 0, 0);
+            u17.lean = 0;
+            u17.leanV = 0;
+            u17.land = 0;
+            u17.landV = 0;
+            u17.prevLook = nil;
+        end;
+
+        u108.hideReal();
+        u108.wispAt(nil, os_clock_ret);
+    else
+        setVMShown(false);
+        u108.wispAt(nil, os_clock_ret);
+        u108.hideArmsWhileHolstering(os_clock_ret);
+    end;
+
+    local v1866 = u108.stepHolster(os_clock_ret, CFrame2);
+    local v1867;
+
+    if #u108.shells > 0 then
+        v1867 = u108.stepShells(os_clock_ret, p1839);
+    else
+        v1867 = false;
+    end;
+
+    local v1868;
+
+    if u108.flyer302 == nil then
+        v1868 = false;
+    else
+        v1868 = u108.stepFlyer302(os_clock_ret);
+    end;
+
+    local v1869 = updateFov(workspace_CurrentCamera3);
+    local v1870;
+
+    if v1840 then
+        if v1843 then
+            v1870 = v1841;
+        else
+            v1870 = v1843;
+        end;
+    else
+        v1870 = v1840;
+    end;
+
+    pcall(u108.scopeStep140, v1870);
+    local v1871;
+
+    if v1840 then
+        if v1843 then
+            v1871 = v1841;
+        else
+            v1871 = v1843;
+        end;
+    else
+        v1871 = v1840;
+    end;
+
+    pcall(u108.reflexStep141, v1871);
+    local setSens = u108.setSens;
+    local v1872;
+
+    if v1843 and v1869 then
+        v1872 = u108.zoomRatio();
+    else
+        v1872 = nil;
+    end;
+
+    pcall(setSens, v1872);
+    local v1873;
+
+    if v1841 then
+        v1873 = v1843 or v1844;
+    else
+        v1873 = v1841;
+    end;
+
+    updateAmmo(v1873);
+    updateRing(os_clock_ret, v1841 and v1843);
+
+    if v1841 then
+        if v1843 then
+            v1843 = u62.cross303;
+        end;
+    else
+        v1843 = v1841;
+    end;
+
+    updateTicks(workspace_CurrentCamera3, v1843, p1839);
+    u62.updateCrosshairFade();
+    local v1874;
+
+    if u62.hint.Visible then
+        local v1875 = u17.hintUntil - os_clock_ret;
+
+        if v1875 <= 0 then
+            u62.hint.Visible = false;
+            v1874 = false;
+        else
+            local v1876 = v1875 > 0.3 and 0 or 1 - v1875 / 0.3;
+            u62.hint.TextTransparency = v1876;
+            u62.hint.TextStrokeTransparency = 0.5 + 0.5 * v1876;
+            v1874 = true;
+        end;
+    else
+        v1874 = false;
+    end;
+
+    if #u928 > 0 then
+        stepTracers(os_clock_ret);
+    end;
+
+    u17.armedC4 = stepCharges(os_clock_ret, CFrame2.Position);
+
+    if not (v1840 or (#u928 > 0 or u17.armedC4 > 0 or (v1869 or (v1874 or (u17.ads > 0 or u17.reloadVis > 0 or (u263.light.Enabled or (v1866 or (v1867 or (v1868 or os_clock_ret < (u288.armHideUntil or 0)))))))))) and u17.stepBound then
+        u17.stepBound = false;
+        RunService:UnbindFromRenderStep(u13.STEP);
+        pcall(u108.setSens, nil);
+        u62.ammo.Visible = false;
+
+        if u62.AH then
+            u62.AH.hide("guns");
+        end;
+
+        u62.ring.Visible = false;
+
+        for _, v in ipairs(u62.ticks) do
+            v.frame.Visible = false;
+        end;
+
+        if u1139.shown then
+            u1139.shown = false;
+
+            for _, v in ipairs(u1139.dots) do
+                v.Parent = nil;
+            end;
+
+            u1139.marker.Parent = nil;
+        end;
+
+        setVMShown(false);
+        u108.wispAt(nil, os_clock_ret);
+    end;
+end;
+
+u931 = function() -- Line: 8599
+    -- upvalues: u17 (copy), RunService (copy), u13 (copy), step (copy), u108 (copy)
+    if u17.stepBound then
+        return;
+    end;
+
+    u17.stepBound = true;
+    RunService:BindToRenderStep(u13.STEP, Enum.RenderPriority.Camera.Value + 3, function(p1877) -- Line: 8606
+        -- upvalues: step (ref), u108 (ref)
+        local success3, result3 = pcall(step, p1877);
+
+        if not success3 then
+            warn("[Fust] FustGuns: step failed:", result3);
+            pcall(u108.setSens, nil);
+        end;
+    end);
+end;
+
+script.Destroying:Connect(function() -- Line: 8615
+    -- upvalues: u108 (copy)
+    pcall(u108.setSens, nil);
+end);
+
+if u17.kind then
+    u931();
+end;
+
+u108.s47 = {
+    triedAt = (-1 / 0),
+    audio = nil
+};
+
+function u108.audio47() -- Line: 8627
+    -- upvalues: u108 (copy), Fust (copy), soundTemplate (copy)
+    local s47 = u108.s47;
+
+    if not s47.audio and os.clock() - s47.triedAt >= 10 then
+        s47.triedAt = os.clock();
+        local GunAudio = Fust:FindFirstChild("GunAudio");
+        local success3, result3 = pcall(function() -- Line: 8632
+            -- upvalues: GunAudio (copy)
+            if GunAudio and GunAudio:IsA("ModuleScript") then
+                return require(GunAudio);
+            end;
+
+            return nil;
+        end);
+
+        if success3 and (type(result3) == "table" and (type(result3.Pick) == "function" and (type(result3.Preload) == "function" and type(result3.Watch) == "function"))) then
+            s47.audio = result3;
+        end;
+    end;
+
+    local audio = s47.audio;
+
+    if not audio then
+        return nil;
+    end;
+
+    pcall(audio.Preload, soundTemplate);
+
+    return audio;
+end;
+
+function u108.shotSound(p1878: any, u1879: any, u1880: vector, u1881: number, u1882: any) -- Line: 8651
+    -- upvalues: u13 (copy), Fust (copy), u108 (copy), soundTemplate (copy), Debris (copy)
+    local v1883;
+
+    if u1879 and (type(u1879.sound) == "string" and u1879.sound ~= "") then
+        v1883 = u1879.sound;
+    else
+        local v1884;
+
+        if type(p1878) == "string" then
+            v1884 = u13.FIRE_SOUND[p1878];
+        else
+            v1884 = nil;
+        end;
+
+        v1883 = v1884 or (u1879 and (tonumber(u1879.pellets) and u1879.pellets > 1) and "ShotgunFire" or "RevolverFire");
+    end;
+
+    local u1885 = u13.FAR_DIST < u1881;
+    local v1886;
+
+    if u1885 then
+        local v1887 = v1883 .. "Far";
+
+        if v1887 then
+            local Sounds = Fust:FindFirstChild("Sounds");
+            v1886 = Sounds and Sounds:FindFirstChild(v1887);
+
+            if not (v1886 and v1886:IsA("Sound")) then
+                v1886 = nil;
+            end;
+        else
+            v1886 = nil;
+        end;
+    else
+        v1886 = nil;
+    end;
+
+    local u1888;
+
+    if not v1886 then
+        if v1883 then
+            local Sounds = Fust:FindFirstChild("Sounds");
+            u1888 = Sounds and Sounds:FindFirstChild(v1883);
+
+            if not (u1888 and u1888:IsA("Sound")) then
+                u1888 = nil;
+            end;
+        else
+            u1888 = nil;
+        end;
+    end;
+
+    local u1889 = u108.audio47();
+    local u1890 = 1;
+    local v1891 = nil;
+    local u1892, u1893;
+
+    if u1889 then
+        local v1894, v1895, v1896;
+        v1894, u1892, v1895, v1896, u1893 = pcall(u1889.Pick, p1878, u1879, u1885, soundTemplate);
+
+        if v1894 then
+            u1888 = u1892;
+
+            if not (u1885 and v1895) then
+                u1892 = nil;
+            end;
+
+            u1890 = v1896 or 1;
+        else
+            u1893 = v1891;
+            u1892 = v1886;
+        end;
+    else
+        u1893 = v1891;
+        u1892 = v1886;
+    end;
+
+    if not u1888 then
+        return;
+    end;
+
+    local function go() -- Line: 8669
+        -- upvalues: u1880 (copy), u1888 (ref), u108 (ref), u1879 (copy), u1890 (ref), u1885 (copy), u1881 (copy), u13 (ref), u1889 (copy), u1892 (ref), u1882 (copy), Debris (ref), u1893 (ref)
+        local Attachment2 = Instance.new("Attachment");
+        Attachment2.Position = u1880;
+        local v1897 = u1888:Clone();
+        v1897.PlaybackSpeed = v1897.PlaybackSpeed * (0.94 + math.random() * 0.12) * u108.soundPitch(u1879, "soundPitch") * u1890;
+
+        if u1885 then
+            local v1898 = (u1881 - u13.FAR_DIST) / math.max(u13.FX_RANGE - u13.FAR_DIST, 1);
+            local math_clamp_ret = math.clamp(v1898, 0, 1);
+            v1897.RollOffMode = Enum.RollOffMode.InverseTapered;
+
+            if u1889 then
+                v1897.RollOffMaxDistance = u1881 * 3 + 200;
+            end;
+
+            v1897.RollOffMinDistance = u1881 + 25;
+            v1897.RollOffMaxDistance = u1881 * 3 + 200;
+            v1897.Volume = v1897.Volume * (1 - math_clamp_ret * 0.6) * (u1892 and 1 or 0.8);
+            local v1899;
+
+            if u1892 then
+                v1899 = math_clamp_ret * 0.6 + 0.4;
+            else
+                v1899 = math_clamp_ret * 0.3 + 0.7;
+            end;
+
+            local v1900 = {
+                HighGain = v1899 * -26,
+                MidGain = v1899 * -8,
+                LowGain = v1899 * 2,
+                Parent = v1897
+            };
+            local EqualizerSoundEffect = Instance.new("EqualizerSoundEffect");
+            local v1901 = nil;
+
+            if v1900 then
+                for i, v in pairs(v1900) do
+                    if i == "Parent" then
+                        v1901 = v;
+                    else
+                        EqualizerSoundEffect[i] = v;
+                    end;
+                end;
+            end;
+
+            if v1901 then
+                EqualizerSoundEffect.Parent = v1901;
+            end;
+        end;
+
+        if u1882 then
+            u108.shotVolume296(v1897, u1882, false);
+        end;
+
+        v1897.Parent = Attachment2;
+        Attachment2.Parent = workspace.Terrain;
+        v1897:Play();
+        Debris:AddItem(Attachment2, 8);
+
+        if u1889 and u1893 then
+            pcall(u1889.Watch, v1897, u1893);
+        end;
+    end;
+
+    local v1902 = u1881 / u13.SOUND_SPEED;
+
+    if v1902 > 0.02 then
+        task.delay(v1902, go);
+    else
+        go();
+    end;
+end;
+
+local function projGravity(p1903: any, p1904: string) -- Line: 8759
+    -- upvalues: u13 (copy)
+    local gravity = p1903.gravity;
+    local v1905;
+
+    if type(gravity) == "number" and (gravity == gravity and gravity > (-1 / 0)) then
+        v1905 = gravity < (1 / 0);
+    else
+        v1905 = false;
+    end;
+
+    if v1905 then
+        local v1906 = -math.abs(p1903.gravity);
+
+        return Vector3.new(0, v1906, 0);
+    end;
+
+    local gravity2 = p1903.gravity;
+    local v1907;
+
+    if typeof(gravity2) == "Vector3" then
+        local X = gravity2.X;
+
+        if type(X) == "number" and (X == X and X > (-1 / 0)) then
+            v1907 = X < (1 / 0);
+        else
+            v1907 = false;
+        end;
+
+        if v1907 then
+            local Y = gravity2.Y;
+
+            if type(Y) == "number" and (Y == Y and Y > (-1 / 0)) then
+                v1907 = Y < (1 / 0);
+            else
+                v1907 = false;
+            end;
+
+            if v1907 then
+                local Z = gravity2.Z;
+
+                if type(Z) == "number" and (Z == Z and Z > (-1 / 0)) then
+                    v1907 = Z < (1 / 0);
+                else
+                    v1907 = false;
+                end;
+            end;
+        end;
+    else
+        v1907 = false;
+    end;
+
+    if v1907 then
+        return p1903.gravity;
+    end;
+
+    return Vector3.new(0, -u13.PROJ[p1904].gravity, 0);
+end;
+
+u108.probe = RaycastParams.new();
+u108.probe.FilterType = Enum.RaycastFilterType.Exclude;
+u108.probe.IgnoreWater = true;
+u108.lastImpactSound = (-1 / 0);
+
+local function handleHit(p1908) -- Line: 8819
+    -- upvalues: u929 (copy), LocalPlayer (copy), u13 (copy), u108 (copy), Folder (copy), impactFX (copy), surfaceColor (copy), play3D (copy)
+    local pos = p1908.pos;
+    local v1909;
+
+    if typeof(pos) == "Vector3" then
+        local X = pos.X;
+
+        if type(X) == "number" and (X == X and X > (-1 / 0)) then
+            v1909 = X < (1 / 0);
+        else
+            v1909 = false;
+        end;
+
+        if v1909 then
+            local Y = pos.Y;
+
+            if type(Y) == "number" and (Y == Y and Y > (-1 / 0)) then
+                v1909 = Y < (1 / 0);
+            else
+                v1909 = false;
+            end;
+
+            if v1909 then
+                local Z = pos.Z;
+
+                if type(Z) == "number" and (Z == Z and Z > (-1 / 0)) then
+                    v1909 = Z < (1 / 0);
+                else
+                    v1909 = false;
+                end;
+            end;
+        end;
+    else
+        v1909 = false;
+    end;
+
+    if not v1909 then
+        return;
+    end;
+
+    local pos2 = p1908.pos;
+    local v1910;
+
+    if p1908.id == nil then
+        v1910 = nil;
+    else
+        v1910 = u929[p1908.id];
+    end;
+
+    if v1910 and v1910.state == "fly" then
+        v1910.state = "fade";
+        v1910.fadeAt = os.clock();
+        v1910.head = pos2;
+    end;
+
+    local shooter = p1908.shooter;
+
+    if type(shooter) ~= "number" or shooter ~= shooter then
+        shooter = nil;
+    end;
+
+    local v1911 = shooter == LocalPlayer.UserId;
+    local v1912;
+
+    if p1908.flesh == true then
+        v1912 = true;
+    else
+        local hitPlayer = p1908.hitPlayer;
+
+        if type(hitPlayer) ~= "number" or hitPlayer ~= hitPlayer then
+            hitPlayer = nil;
+        end;
+
+        v1912 = hitPlayer ~= nil;
+    end;
+
+    if v1911 and not v1912 then
+        return;
+    end;
+
+    if p1908.expired == true and not v1912 then
+        return;
+    end;
+
+    local workspace_CurrentCamera3 = workspace.CurrentCamera;
+    local v1913 = not workspace_CurrentCamera3 and 0 or (pos2 - workspace_CurrentCamera3.CFrame.Position).Magnitude;
+
+    if u13.FX_RANGE < v1913 then
+        return;
+    end;
+
+    local normal = p1908.normal;
+    local v1914;
+
+    if typeof(normal) == "Vector3" then
+        local X = normal.X;
+
+        if type(X) == "number" and (X == X and X > (-1 / 0)) then
+            v1914 = X < (1 / 0);
+        else
+            v1914 = false;
+        end;
+
+        if v1914 then
+            local Y = normal.Y;
+
+            if type(Y) == "number" and (Y == Y and Y > (-1 / 0)) then
+                v1914 = Y < (1 / 0);
+            else
+                v1914 = false;
+            end;
+
+            if v1914 then
+                local Z = normal.Z;
+
+                if type(Z) == "number" and (Z == Z and Z > (-1 / 0)) then
+                    v1914 = Z < (1 / 0);
+                else
+                    v1914 = false;
+                end;
+            end;
+        end;
+    else
+        v1914 = false;
+    end;
+
+    local v1915 = (not v1914 or p1908.normal.Magnitude <= 0.01) and Vector3.new(0, 1, 0) or p1908.normal.Unit;
+
+    if v1912 then
+        local v1916 = u108.rigs[u108.nextRig];
+        u108.nextRig = u108.nextRig % u13.IMPACT_RIGS + 1;
+        local v1917 = v1915.Magnitude <= 0.01 and Vector3.new(0, 1, 0) or v1915.Unit;
+        local part = v1916.part;
+        local v1918 = pos2 + v1917 * 0.05;
+        local v1919;
+
+        if v1917.Magnitude < 0.0001 then
+            v1919 = CFrame.new(v1918);
+        else
+            local Unit = v1917.Unit;
+            local v1920 = math.abs(Unit.Y) > 0.98 and Vector3.new(1, 0, 0) or Vector3.new(0, 1, 0);
+            v1919 = CFrame.lookAt(v1918, v1918 + Unit, v1920);
+        end;
+
+        part.CFrame = v1919;
+        v1916.blood:Emit(9);
+    else
+        u108.probe.FilterDescendantsInstances = { Folder };
+        local v1921 = workspace:Raycast(pos2 + v1915 * 0.4, -v1915 * 0.9, u108.probe);
+
+        if not v1921 then
+            return;
+        end;
+
+        local v1922 = p1908.kind == "pellet";
+        impactFX(v1921.Position, v1921.Normal, u108.matClass(v1921.Material), surfaceColor(v1921), nil, v1922 and 0.55 or 1);
+        u108.hole(v1921, v1922 and 0.11 or 0.17);
+    end;
+
+    local os_clock_ret = os.clock();
+
+    if not (v1911 or (v1913 > u13.IMPACT_SOUND_RANGE or os_clock_ret - u108.lastImpactSound <= 0.05)) then
+        u108.lastImpactSound = os_clock_ret;
+        play3D("BulletImpact", pos2);
+    end;
+end;
+
+local u1969 = {
+    GunState = onGunState,
+
+    GunFX = function(p1923) -- Line: 8706, Name: onGunFX
+        -- upvalues: LocalPlayer (copy), u13 (copy), Players (copy), muzzleOf (copy), Items (copy), u14 (copy), u108 (copy), worldFlash (copy)
+        if type(p1923) ~= "table" then
+            return;
+        end;
+
+        local shooter = p1923.shooter;
+
+        if type(shooter) ~= "number" or shooter ~= shooter then
+            shooter = nil;
+        end;
+
+        if shooter == LocalPlayer.UserId then
+            return;
+        end;
+
+        local workspace_CurrentCamera3 = workspace.CurrentCamera;
+
+        if workspace_CurrentCamera3 then
+            local origin = p1923.origin;
+            local v1924;
+
+            if typeof(origin) == "Vector3" then
+                local X = origin.X;
+
+                if type(X) == "number" and (X == X and X > (-1 / 0)) then
+                    v1924 = X < (1 / 0);
+                else
+                    v1924 = false;
+                end;
+
+                if v1924 then
+                    local Y = origin.Y;
+
+                    if type(Y) == "number" and (Y == Y and Y > (-1 / 0)) then
+                        v1924 = Y < (1 / 0);
+                    else
+                        v1924 = false;
+                    end;
+
+                    if v1924 then
+                        local Z = origin.Z;
+
+                        if type(Z) == "number" and (Z == Z and Z > (-1 / 0)) then
+                            v1924 = Z < (1 / 0);
+                        else
+                            v1924 = false;
+                        end;
+                    end;
+                end;
+            else
+                v1924 = false;
+            end;
+
+            if v1924 and (p1923.origin - workspace_CurrentCamera3.CFrame.Position).Magnitude > u13.FX_RANGE then
+                return;
+            end;
+        end;
+
+        local shooter2 = p1923.shooter;
+
+        if type(shooter2) ~= "number" or shooter2 ~= shooter2 then
+            shooter2 = nil;
+        end;
+
+        local v1925;
+
+        if shooter2 then
+            local v1926;
+            v1926, v1925 = pcall(Players.GetPlayerByUserId, Players, shooter2);
+
+            if not v1926 then
+                v1925 = nil;
+            end;
+        else
+            v1925 = nil;
+        end;
+
+        if v1925 then
+            v1925 = v1925.Character;
+        end;
+
+        local v1927, v1928 = muzzleOf(v1925, p1923.itemId);
+
+        if not v1927 then
+            local origin = p1923.origin;
+            local v1929;
+
+            if typeof(origin) == "Vector3" then
+                local X = origin.X;
+
+                if type(X) == "number" and (X == X and X > (-1 / 0)) then
+                    v1929 = X < (1 / 0);
+                else
+                    v1929 = false;
+                end;
+
+                if v1929 then
+                    local Y = origin.Y;
+
+                    if type(Y) == "number" and (Y == Y and Y > (-1 / 0)) then
+                        v1929 = Y < (1 / 0);
+                    else
+                        v1929 = false;
+                    end;
+
+                    if v1929 then
+                        local Z = origin.Z;
+
+                        if type(Z) == "number" and (Z == Z and Z > (-1 / 0)) then
+                            v1929 = Z < (1 / 0);
+                        else
+                            v1929 = false;
+                        end;
+                    end;
+                end;
+            else
+                v1929 = false;
+            end;
+
+            if not v1929 then
+                return;
+            end;
+
+            v1927 = p1923.origin;
+        end;
+
+        local v1930;
+
+        if workspace_CurrentCamera3 then
+            v1930 = workspace_CurrentCamera3.CFrame.Position;
+        else
+            v1930 = v1927;
+        end;
+
+        local origin = p1923.origin;
+        local v1931;
+
+        if typeof(origin) == "Vector3" then
+            local X = origin.X;
+
+            if type(X) == "number" and (X == X and X > (-1 / 0)) then
+                v1931 = X < (1 / 0);
+            else
+                v1931 = false;
+            end;
+
+            if v1931 then
+                local Y = origin.Y;
+
+                if type(Y) == "number" and (Y == Y and Y > (-1 / 0)) then
+                    v1931 = Y < (1 / 0);
+                else
+                    v1931 = false;
+                end;
+
+                if v1931 then
+                    local Z = origin.Z;
+
+                    if type(Z) == "number" and (Z == Z and Z > (-1 / 0)) then
+                        v1931 = Z < (1 / 0);
+                    else
+                        v1931 = false;
+                    end;
+                end;
+            end;
+        else
+            v1931 = false;
+        end;
+
+        if not v1931 and (v1927 - v1930).Magnitude > u13.FX_RANGE then
+            return;
+        end;
+
+        local v1932;
+
+        if type(p1923.itemId) == "string" then
+            v1932 = Items.Get(p1923.itemId);
+        else
+            v1932 = nil;
+        end;
+
+        local v1933;
+
+        if type(p1923.itemId) == "string" then
+            v1933 = u14.GUNS[p1923.itemId];
+        else
+            v1933 = nil;
+        end;
+
+        local v1934;
+
+        if v1932 == nil then
+            v1934 = false;
+        else
+            local pellets = v1932.pellets;
+
+            if type(pellets) == "number" and (pellets == pellets and pellets > (-1 / 0)) then
+                v1934 = pellets < (1 / 0);
+            else
+                v1934 = false;
+            end;
+
+            if v1934 then
+                v1934 = v1932.pellets > 1;
+            end;
+        end;
+
+        local v1935;
+
+        if v1933 then
+            local flash = v1933.flash;
+            local v1936;
+
+            if type(flash) == "number" and (flash == flash and flash > (-1 / 0)) then
+                v1936 = flash < (1 / 0);
+            else
+                v1936 = false;
+            end;
+
+            if v1936 then
+                v1935 = v1933.flash;
+            else
+                v1935 = v1934 and 1.35 or 1;
+            end;
+        else
+            v1935 = v1934 and 1.35 or 1;
+        end;
+
+        local v1937 = v1928 or v1927 - v1930;
+        local v1938 = v1937.Magnitude < 0.001 and Vector3.new(0, 0, 1) or v1937;
+        local v1939 = p1923.q == true and {
+            quiet = true
+        } or (p1923.l == true and {
+            loud = true
+        } or nil);
+
+        if v1939 and v1939.quiet then
+            v1935 = v1935 * u108.quietFlash296();
+        end;
+
+        worldFlash(v1927, v1938, v1935);
+        local Magnitude = (v1927 - v1930).Magnitude;
+        local v1940 = u108.attMod140();
+
+        if v1940 then
+            v1940 = v1940.QUIET_RANGE;
+        end;
+
+        if v1939 and v1939.quiet then
+            local v1941;
+
+            if type(v1940) == "number" and (v1940 == v1940 and v1940 > (-1 / 0)) then
+                v1941 = v1940 < (1 / 0);
+            else
+                v1941 = false;
+            end;
+
+            if (not v1941 and 90 or v1940) >= Magnitude then
+                u108.shotSound(p1923.itemId, v1932, v1927, Magnitude, v1939);
+            end;
+        else
+            u108.shotSound(p1923.itemId, v1932, v1927, Magnitude, v1939);
+        end;
+
+        local v1942;
+
+        if v1933 == nil or v1933.eject ~= true then
+            if v1932 == nil or v1932.auto ~= true then
+                v1942 = false;
+            else
+                v1942 = v1933 == nil and true or v1933.eject ~= false;
+            end;
+        else
+            v1942 = true;
+        end;
+
+        if v1942 and (v1928 and Magnitude < u13.SHELL_RANGE) then
+            local Unit = v1928.Unit;
+            local v1943 = Unit:Cross(Vector3.new(0, 1, 0));
+            local v1944 = v1943.Magnitude <= 0.1 and Vector3.new(1, 0, 0) or v1943.Unit;
+            local eject = u108.eject;
+            local v1945 = v1944 * (6 + math.random() * 3);
+            local v1946 = 4 + math.random() * 2.5;
+            eject(v1927 - Unit * 1.2 + v1944 * 0.1, v1945 + Vector3.new(0, v1946, 0), "brass");
+        end;
+    end,
+
+    ExplosionFX = onExplosionFX,
+
+    ArrowFX = function(p1947) -- Line: 8768, Name: onArrowFX
+        -- upvalues: LocalPlayer (copy), u13 (copy), Players (copy), makeParams (copy), muzzleOf (copy), u108 (copy), spawnTracer (copy), u929 (copy)
+        if type(p1947) ~= "table" then
+            return;
+        end;
+
+        local kind = p1947.kind;
+
+        if kind ~= "pellet" and kind ~= "bullet" then
+            return;
+        end;
+
+        local shooter = p1947.shooter;
+
+        if type(shooter) ~= "number" or shooter ~= shooter then
+            shooter = nil;
+        end;
+
+        if shooter ~= LocalPlayer.UserId then
+            local origin = p1947.origin;
+            local v1948;
+
+            if typeof(origin) == "Vector3" then
+                local X = origin.X;
+
+                if type(X) == "number" and (X == X and X > (-1 / 0)) then
+                    v1948 = X < (1 / 0);
+                else
+                    v1948 = false;
+                end;
+
+                if v1948 then
+                    local Y = origin.Y;
+
+                    if type(Y) == "number" and (Y == Y and Y > (-1 / 0)) then
+                        v1948 = Y < (1 / 0);
+                    else
+                        v1948 = false;
+                    end;
+
+                    if v1948 then
+                        local Z = origin.Z;
+
+                        if type(Z) == "number" and (Z == Z and Z > (-1 / 0)) then
+                            v1948 = Z < (1 / 0);
+                        else
+                            v1948 = false;
+                        end;
+                    end;
+                end;
+            else
+                v1948 = false;
+            end;
+
+            if v1948 then
+                local workspace_CurrentCamera3 = workspace.CurrentCamera;
+
+                if workspace_CurrentCamera3 and (p1947.origin - workspace_CurrentCamera3.CFrame.Position).Magnitude > u13.FX_RANGE then
+                    return;
+                end;
+
+                local gravity = p1947.gravity;
+                local v1949;
+
+                if type(gravity) == "number" and (gravity == gravity and gravity > (-1 / 0)) then
+                    v1949 = gravity < (1 / 0);
+                else
+                    v1949 = false;
+                end;
+
+                local v1950;
+
+                if v1949 then
+                    local v1951 = -math.abs(p1947.gravity);
+                    v1950 = Vector3.new(0, v1951, 0);
+                else
+                    local gravity2 = p1947.gravity;
+                    local v1952;
+
+                    if typeof(gravity2) == "Vector3" then
+                        local X = gravity2.X;
+
+                        if type(X) == "number" and (X == X and X > (-1 / 0)) then
+                            v1952 = X < (1 / 0);
+                        else
+                            v1952 = false;
+                        end;
+
+                        if v1952 then
+                            local Y = gravity2.Y;
+
+                            if type(Y) == "number" and (Y == Y and Y > (-1 / 0)) then
+                                v1952 = Y < (1 / 0);
+                            else
+                                v1952 = false;
+                            end;
+
+                            if v1952 then
+                                local Z = gravity2.Z;
+
+                                if type(Z) == "number" and (Z == Z and Z > (-1 / 0)) then
+                                    v1952 = Z < (1 / 0);
+                                else
+                                    v1952 = false;
+                                end;
+                            end;
+                        end;
+                    else
+                        v1952 = false;
+                    end;
+
+                    if v1952 then
+                        v1950 = p1947.gravity;
+                    else
+                        v1950 = Vector3.new(0, -u13.PROJ[kind].gravity, 0);
+                    end;
+                end;
+
+                local life = p1947.life;
+                local v1953;
+
+                if type(life) == "number" and (life == life and life > (-1 / 0)) then
+                    v1953 = life < (1 / 0);
+                else
+                    v1953 = false;
+                end;
+
+                local v1954;
+
+                if v1953 and p1947.life > 0 then
+                    v1954 = math.min(p1947.life, 3);
+                else
+                    v1954 = u13.PROJ[kind].life;
+                end;
+
+                local shooter2 = p1947.shooter;
+
+                if type(shooter2) ~= "number" or shooter2 ~= shooter2 then
+                    shooter2 = nil;
+                end;
+
+                local v1955;
+
+                if shooter2 then
+                    local v1956;
+                    v1956, v1955 = pcall(Players.GetPlayerByUserId, Players, shooter2);
+
+                    if not v1956 then
+                        v1955 = nil;
+                    end;
+                else
+                    v1955 = nil;
+                end;
+
+                if v1955 then
+                    v1955 = v1955.Character;
+                end;
+
+                local v1957 = makeParams({ v1955 });
+                local v1958 = muzzleOf(v1955, nil);
+                local v1959 = (not v1958 or (v1958 - p1947.origin).Magnitude >= 4) and Vector3.new(0, 0, 0) or v1958 - p1947.origin;
+                local v1960 = {};
+                local v1961 = {};
+
+                if type(p1947.velocities) == "table" then
+                    for i, v in ipairs(p1947.velocities) do
+                        local v1962;
+
+                        if typeof(v) == "Vector3" then
+                            local X = v.X;
+
+                            if type(X) == "number" and (X == X and X > (-1 / 0)) then
+                                v1962 = X < (1 / 0);
+                            else
+                                v1962 = false;
+                            end;
+
+                            if v1962 then
+                                local Y = v.Y;
+
+                                if type(Y) == "number" and (Y == Y and Y > (-1 / 0)) then
+                                    v1962 = Y < (1 / 0);
+                                else
+                                    v1962 = false;
+                                end;
+
+                                if v1962 then
+                                    local Z = v.Z;
+
+                                    if type(Z) == "number" and (Z == Z and Z > (-1 / 0)) then
+                                        v1962 = Z < (1 / 0);
+                                    else
+                                        v1962 = false;
+                                    end;
+                                end;
+                            end;
+                        else
+                            v1962 = false;
+                        end;
+
+                        if v1962 then
+                            table.insert(v1960, v);
+                            local v1963;
+
+                            if type(p1947.ids) == "table" then
+                                v1963 = p1947.ids[i];
+                            else
+                                v1963 = nil;
+                            end;
+
+                            table.insert(v1961, v1963);
+                        end;
+                    end;
+                else
+                    local velocity = p1947.velocity;
+                    local v1964;
+
+                    if typeof(velocity) == "Vector3" then
+                        local X = velocity.X;
+
+                        if type(X) == "number" and (X == X and X > (-1 / 0)) then
+                            v1964 = X < (1 / 0);
+                        else
+                            v1964 = false;
+                        end;
+
+                        if v1964 then
+                            local Y = velocity.Y;
+
+                            if type(Y) == "number" and (Y == Y and Y > (-1 / 0)) then
+                                v1964 = Y < (1 / 0);
+                            else
+                                v1964 = false;
+                            end;
+
+                            if v1964 then
+                                local Z = velocity.Z;
+
+                                if type(Z) == "number" and (Z == Z and Z > (-1 / 0)) then
+                                    v1964 = Z < (1 / 0);
+                                else
+                                    v1964 = false;
+                                end;
+                            end;
+                        end;
+                    else
+                        v1964 = false;
+                    end;
+
+                    if v1964 then
+                        table.insert(v1960, p1947.velocity);
+                        table.insert(v1961, p1947.id);
+                    end;
+                end;
+
+                local v1965 = u108.tracerLook(u108.gunToolOf(v1955));
+
+                for i, v in ipairs(v1960) do
+                    local v1966 = spawnTracer(p1947.origin, v, v1950, v1954, false, v1957, v1959, nil, v1965);
+                    local v1967 = v1961[i];
+
+                    if v1966 and v1967 ~= nil then
+                        v1966.id = v1967;
+                        u929[v1967] = v1966;
+                    end;
+                end;
+            end;
+        end;
+    end,
+
+    ArrowHit = function(p1968) -- Line: 8862, Name: onArrowHit
+        -- upvalues: handleHit (copy)
+        if type(p1968) ~= "table" or p1968.kind ~= "pellet" and p1968.kind ~= "bullet" then
+            return;
+        end;
+
+        if type(p1968.hits) == "table" then
+            for _, v in ipairs(p1968.hits) do
+                if type(v) == "table" then
+                    local table_clone_ret = table.clone(v);
+                    table_clone_ret.shooter = table_clone_ret.shooter or p1968.shooter;
+                    table_clone_ret.kind = p1968.kind;
+                    handleHit(table_clone_ret);
+                end;
+            end;
+
+            return;
+        end;
+
+        handleHit(p1968);
+    end
+};
+
+for _, v in ipairs({ "Fire", "Reload", "Throw", "GunState", "GunFX", "ExplosionFX", "ArrowFX", "ArrowHit", "BulletHit", "InventoryAction" }) do
+    task.spawn(function() -- Line: 8889
+        -- upvalues: Remotes (copy), v (copy), u18 (copy), u1969 (copy)
+        local v1970 = Remotes:WaitForChild(v, 60);
+
+        if not (v1970 and v1970:IsA("RemoteEvent")) then
+            warn("[Fust] FustGuns: Remotes." .. v .. " missing - run the installer");
+
+            return;
+        end;
+
+        u18[v] = v1970;
+        local u1971 = u1969[v];
+
+        if u1971 then
+            v1970.OnClientEvent:Connect(function(p1972) -- Line: 8898
+                -- upvalues: u1971 (copy), v (ref)
+                local success3, result3 = pcall(u1971, p1972);
+
+                if not success3 then
+                    warn("[Fust] FustGuns: " .. v .. " failed:", result3);
+                end;
+            end);
+        end;
+    end);
+end;
+
+task.spawn(function() -- Line: 8908
+    -- upvalues: Remotes (copy), onInventory (copy)
+    local InventorySync = Remotes:WaitForChild("InventorySync", 60);
+
+    if InventorySync and InventorySync:IsA("RemoteEvent") then
+        InventorySync.OnClientEvent:Connect(function(p1973) -- Line: 8911
+            -- upvalues: onInventory (ref)
+            local success3, result3 = pcall(onInventory, p1973);
+
+            if not success3 then
+                warn("[Fust] FustGuns: inventory sync failed:", result3);
+            end;
+        end);
+        local InventoryAction = Remotes:FindFirstChild("InventoryAction");
+
+        if InventoryAction and InventoryAction:IsA("RemoteEvent") then
+            InventoryAction:FireServer({
+                op = "sync"
+            });
+        end;
+    end;
+end);
+
+function u108.onApply(p1974) -- Line: 8927
+    -- upvalues: Items (copy), u17 (copy), u14 (copy), Fust (copy), SoundService (copy), Debris (copy), u931 (ref)
+    if type(p1974) ~= "table" then
+        return;
+    end;
+
+    local apply = p1974.apply;
+
+    if type(apply) == "table" and type(apply.item) == "string" then
+        local v1975 = Items.Get(apply.item);
+
+        if v1975 and (v1975.use == "bandage" and (u17.kind == "food" and u17.itemId == apply.item)) then
+            local os_clock_ret = os.clock();
+            local v1976 = tonumber(apply.time);
+            u17.band = {
+                stop = nil,
+                t0 = os_clock_ret,
+                dur = (not v1976 or v1976 ~= v1976) and 2 or math.clamp(v1976, 0.4, 10)
+            };
+            u17.throwAnimAt = os_clock_ret;
+            u17.throwAnimKind = "bandage";
+
+            if v1975.anim == "spray" then
+                task.delay(u17.band.dur * u14.SPRAY.PRESS0, function() -- Line: 8941
+                    -- upvalues: u17 (ref), os_clock_ret (copy), Fust (ref), SoundService (ref), Debris (ref)
+                    if u17.band and (u17.band.t0 == os_clock_ret and not u17.band.stop) then
+                        local Sounds = Fust:FindFirstChild("Sounds");
+
+                        if Sounds then
+                            Sounds = Sounds:FindFirstChild("MedSpray");
+                        end;
+
+                        if not (Sounds and Sounds:IsA("Sound")) then
+                            Sounds = nil;
+                        end;
+
+                        if not Sounds then
+                            return;
+                        end;
+
+                        local v1977 = Sounds:Clone();
+                        v1977.PlaybackSpeed = v1977.PlaybackSpeed * (0.96 + math.random() * 0.08);
+                        v1977.Parent = SoundService;
+                        v1977:Play();
+                        Debris:AddItem(v1977, 8);
+                    end;
+                end);
+            elseif v1975.anim == "inject" then
+                task.delay(u17.band.dur * u14.INJECT.JAB, function() -- Line: 8948
+                    -- upvalues: u17 (ref), os_clock_ret (copy), Fust (ref), SoundService (ref), Debris (ref)
+                    if u17.band and (u17.band.t0 == os_clock_ret and not u17.band.stop) then
+                        local Sounds = Fust:FindFirstChild("Sounds");
+
+                        if Sounds then
+                            Sounds = Sounds:FindFirstChild("SyringeInject");
+                        end;
+
+                        if not (Sounds and Sounds:IsA("Sound")) then
+                            Sounds = nil;
+                        end;
+
+                        if not Sounds then
+                            return;
+                        end;
+
+                        local v1978 = Sounds:Clone();
+                        v1978.PlaybackSpeed = v1978.PlaybackSpeed * (0.96 + math.random() * 0.08);
+                        v1978.Parent = SoundService;
+                        v1978:Play();
+                        Debris:AddItem(v1978, 8);
+                    end;
+                end);
+            else
+                local Sounds = Fust:FindFirstChild("Sounds");
+
+                if Sounds then
+                    Sounds = Sounds:FindFirstChild("BandageApply");
+                end;
+
+                if not (Sounds and Sounds:IsA("Sound")) then
+                    Sounds = nil;
+                end;
+
+                if Sounds then
+                    local v1979 = Sounds:Clone();
+                    v1979.PlaybackSpeed = v1979.PlaybackSpeed * (0.96 + math.random() * 0.08);
+                    v1979.Parent = SoundService;
+                    v1979:Play();
+                    Debris:AddItem(v1979, 8);
+                end;
+            end;
+
+            u931();
+        end;
+    elseif apply == false and (u17.band and not u17.band.stop) then
+        u17.band.stop = os.clock();
+    end;
+end;
+
+task.spawn(function() -- Line: 8963
+    -- upvalues: Remotes (copy), u108 (copy)
+    local VitalsSync = Remotes:WaitForChild("VitalsSync", 60);
+
+    if VitalsSync and VitalsSync:IsA("RemoteEvent") then
+        VitalsSync.OnClientEvent:Connect(function(p1980) -- Line: 8966
+            -- upvalues: u108 (ref)
+            local success3, result3 = pcall(u108.onApply, p1980);
+
+            if not success3 then
+                warn("[Fust] FustGuns: VitalsSync failed:", result3);
+            end;
+        end);
+    end;
+end);
+
+local function hook(p1981: userdata) -- Line: 8977
+    -- upvalues: u108 (copy)
+    p1981.CharacterAdded:Connect(u108.watchCharacterMarkers);
+
+    if p1981.Character then
+        task.spawn(u108.watchCharacterMarkers, p1981.Character);
+    end;
+end;
+
+for _, v in ipairs(Players:GetPlayers()) do
+    hook(v);
+end;
+
+Players.PlayerAdded:Connect(hook);
+
+for _, v in ipairs(CollectionService:GetTagged("FustExplosive")) do
+    addCharge(v);
+end;
+
+CollectionService:GetInstanceAddedSignal("FustExplosive"):Connect(addCharge);
+CollectionService:GetInstanceRemovedSignal("FustExplosive"):Connect(removeCharge);
+LocalPlayer:GetAttributeChangedSignal("Asleep"):Connect(function() -- Line: 8998
+    -- upvalues: LocalPlayer (copy), u17 (copy), u931 (ref)
+    if LocalPlayer:GetAttribute("Asleep") ~= true then
+        task.delay(0.35, function() -- Line: 9000
+            -- upvalues: u17 (ref), u931 (ref)
+            u17.vmDirty = true;
+            u931();
+        end);
+    end;
+end);
+
+if RunService:IsStudio() then
+    LocalPlayer:GetAttributeChangedSignal("DevAim"):Connect(function() -- Line: 9009
+        -- upvalues: u17 (copy), LocalPlayer (copy), u931 (ref)
+        u17.adsMouse = LocalPlayer:GetAttribute("DevAim") == true;
+        u931();
+    end);
+end;
